@@ -8,7 +8,7 @@ Your [Runpod](https://www.runpod.io) account from the Omarchy bar.
 - **Click:** a panel built like Omarchy's own, the same size as the
   built-in ones: your balance, hourly spend and how long the balance lasts,
   then every pod (status, GPU, price per hour) and your serverless endpoints.
-  A row opens it in Runpod's console. **Right-click** refreshes.
+  Clicking a row opens Runpod's console (the pods or serverless page). **Right-click** refreshes.
 - **Keys** while it is open: arrows or `j`/`k` move, `Enter` opens the row,
   `r` refreshes, `o` opens the console, `Esc` closes, `Tab` moves to the next
   panel. `omarchy-shell yamz8.runpod toggle` opens it from a keybinding.

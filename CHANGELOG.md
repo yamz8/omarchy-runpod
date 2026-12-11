@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.2.1 — 2026-12-11
+
+- A refresh that fails after an earlier one worked now says so: the error
+  box shows above the last numbers, the header reads "Out of date", and the
+  tooltip names the error. Before, the old numbers stayed up silently.
+- With no account loaded, the header reads "Not connected" instead of
+  repeating the error box.
+
 ## 0.2.0 — 2026-12-11
 
 - The card is now a panel built like Omarchy's own: 380 wide, a hero with

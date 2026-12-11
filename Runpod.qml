@@ -149,7 +149,7 @@ Panel {
     root.shownLabel = root.barLabel
 
   readonly property string tooltip: {
-    if (root.errorCode !== "" && !root.loaded)
+    if (root.errorCode !== "")
       return strings.t("tooltip.error").arg(strings.t(Runpod.errorKey(root.errorCode)))
     if (!root.loaded || root.summary.balance === null)
       return strings.t("tooltip.loading")
@@ -163,10 +163,15 @@ Panel {
   }
 
   readonly property string heroMeta: {
+    // The box under the rule says what went wrong; the header stays short.
     if (root.errorCode !== "" && !root.loaded)
-      return strings.t(Runpod.errorKey(root.errorCode))
+      return strings.t("hero.error")
     if (!root.loaded)
       return strings.t("hero.loading")
+    // A refresh failed after an earlier one worked: keep the numbers, but say
+    // they are old and why.
+    if (root.errorCode !== "")
+      return strings.t("hero.stale").arg(root.timeLabel(root.loadedAt))
     if (root.summary.runningPods > 0)
       return strings.tn("hero.running", root.summary.runningPods).arg(Commons.I18n.formatNumber(root.summary.runningPods)).arg(root.timeLabel(root.loadedAt))
     return strings.t("hero.updated").arg(root.timeLabel(root.loadedAt))
@@ -317,7 +322,7 @@ Panel {
       // ── Can't read the account ───────────────────────────────────────
       CursorSurface {
         width: parent.width
-        visible: root.errorCode !== "" && !root.loaded
+        visible: root.errorCode !== ""
         bordered: true
         foreground: root.foreground
         implicitHeight: errorRow.implicitHeight + Style.space(28)

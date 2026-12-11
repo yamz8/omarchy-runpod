@@ -15,7 +15,9 @@
   "tooltip.error": "Runpod · %1",
   "hero.title": "Runpod",
   "hero.loading": "Loading your account…",
+  "hero.error": "Not connected",
   "hero.updated": "Updated %1",
+  "hero.stale": "Out of date · %1",
   "hero.running": {
     "one": "%1 pod running · %2",
     "other": "%1 pods running · %2"
