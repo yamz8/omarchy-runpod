@@ -66,79 +66,82 @@ Panel {
   readonly property int rowCount: root.pods.length + root.endpoints.length
 
   function money(value) {
-    return strings.t("money").arg(Commons.I18n.formatNumber(value, 2))
+    return strings.t("money").arg(Commons.I18n.formatNumber(value, 2));
   }
 
   function perHour(value) {
-    return strings.t("perHour").arg(Commons.I18n.formatNumber(value, 2))
+    return strings.t("perHour").arg(Commons.I18n.formatNumber(value, 2));
   }
 
   function timeLabel(ms) {
-    return new Date(ms).toLocaleTimeString(Qt.locale(Commons.I18n.formatLocale), Locale.ShortFormat)
+    return new Date(ms).toLocaleTimeString(Qt.locale(Commons.I18n.formatLocale), Locale.ShortFormat);
   }
 
   function refresh() {
     if (!request.running)
-      request.running = true
+      request.running = true;
   }
 
   function openUrl(url) {
-    root.close()
+    root.close();
     if (root.bar)
-      root.bar.run("omarchy-launch-browser " + url)
+      root.bar.run("omarchy-launch-browser " + url);
   }
 
   function settle(text) {
-    var envelope = text.length >= root.maxBytes ? { ok: false, code: "OVERSIZED" } : Runpod.parseEnvelope(text)
+    var envelope = text.length >= root.maxBytes ? {
+      ok: false,
+      code: "OVERSIZED"
+    } : Runpod.parseEnvelope(text);
     if (envelope.ok) {
-      root.account = envelope.data
-      root.errorCode = ""
-      root.loadedAt = Date.now()
+      root.account = envelope.data;
+      root.errorCode = "";
+      root.loadedAt = Date.now();
     } else {
-      root.errorCode = envelope.code
+      root.errorCode = envelope.code;
     }
     if (root.cursor >= root.rowCount)
-      root.cursor = root.rowCount - 1
+      root.cursor = root.rowCount - 1;
   }
 
   function activate(index) {
     if (index < 0)
-      return
-    root.openUrl(index < root.pods.length ? root.consoleUrl : root.serverlessUrl)
+      return;
+    root.openUrl(index < root.pods.length ? root.consoleUrl : root.serverlessUrl);
   }
 
   function handleKey(event) {
     if (event.key === Qt.Key_Escape) {
-      root.close()
-      return true
+      root.close();
+      return true;
     }
     if (event.key === Qt.Key_Down || event.key === Qt.Key_J) {
       if (root.rowCount > 0)
-        root.cursor = Math.min(root.rowCount - 1, root.cursor + 1)
-      return true
+        root.cursor = Math.min(root.rowCount - 1, root.cursor + 1);
+      return true;
     }
     if (event.key === Qt.Key_Up || event.key === Qt.Key_K) {
       if (root.rowCount > 0)
-        root.cursor = Math.max(0, root.cursor - 1)
-      return true
+        root.cursor = Math.max(0, root.cursor - 1);
+      return true;
     }
     if (event.key === Qt.Key_Return || event.key === Qt.Key_Enter) {
-      root.activate(root.cursor)
-      return true
+      root.activate(root.cursor);
+      return true;
     }
     if (event.key === Qt.Key_Tab || event.key === Qt.Key_Backtab) {
-      root.switchPanel(event.key === Qt.Key_Backtab ? -1 : 1)
-      return true
+      root.switchPanel(event.key === Qt.Key_Backtab ? -1 : 1);
+      return true;
     }
     if (event.key === Qt.Key_R) {
-      root.refresh()
-      return true
+      root.refresh();
+      return true;
     }
     if (event.key === Qt.Key_O) {
-      root.openUrl(root.consoleUrl)
-      return true
+      root.openUrl(root.consoleUrl);
+      return true;
     }
-    return false
+    return false;
   }
 
   readonly property string barLabel: root.loaded && root.summary.spending ? root.perHour(root.summary.spendPerHr) : ""
@@ -150,38 +153,38 @@ Panel {
 
   readonly property string tooltip: {
     if (root.errorCode !== "")
-      return strings.t("tooltip.error").arg(strings.t(Runpod.errorKey(root.errorCode)))
+      return strings.t("tooltip.error").arg(strings.t(Runpod.errorKey(root.errorCode)));
     if (!root.loaded || root.summary.balance === null)
-      return strings.t("tooltip.loading")
+      return strings.t("tooltip.loading");
     if (root.summary.failedPods > 0)
-      return strings.tn("tooltip.failed", root.summary.failedPods).arg(Commons.I18n.formatNumber(root.summary.failedPods))
+      return strings.tn("tooltip.failed", root.summary.failedPods).arg(Commons.I18n.formatNumber(root.summary.failedPods));
     if (root.summary.lowBalance)
-      return strings.t("tooltip.low").arg(Commons.I18n.formatNumber(root.summary.balance, 2)).arg(Commons.I18n.formatNumber(root.lowBalance))
+      return strings.t("tooltip.low").arg(Commons.I18n.formatNumber(root.summary.balance, 2)).arg(Commons.I18n.formatNumber(root.lowBalance));
     if (root.summary.runningPods > 0)
-      return strings.tn("tooltip.running", root.summary.runningPods).arg(Commons.I18n.formatNumber(root.summary.runningPods)).arg(Commons.I18n.formatNumber(root.summary.spendPerHr || 0, 2))
-    return strings.t("tooltip.idle").arg(Commons.I18n.formatNumber(root.summary.balance, 2))
+      return strings.tn("tooltip.running", root.summary.runningPods).arg(Commons.I18n.formatNumber(root.summary.runningPods)).arg(Commons.I18n.formatNumber(root.summary.spendPerHr || 0, 2));
+    return strings.t("tooltip.idle").arg(Commons.I18n.formatNumber(root.summary.balance, 2));
   }
 
   readonly property string heroMeta: {
     // The box under the rule says what went wrong; the header stays short.
     if (root.errorCode !== "" && !root.loaded)
-      return strings.t("hero.error")
+      return strings.t("hero.error");
     if (!root.loaded)
-      return strings.t("hero.loading")
+      return strings.t("hero.loading");
     // A refresh failed after an earlier one worked: keep the numbers, but say
     // they are old and why.
     if (root.errorCode !== "")
-      return strings.t("hero.stale").arg(root.timeLabel(root.loadedAt))
+      return strings.t("hero.stale").arg(root.timeLabel(root.loadedAt));
     if (root.summary.runningPods > 0)
-      return strings.tn("hero.running", root.summary.runningPods).arg(Commons.I18n.formatNumber(root.summary.runningPods)).arg(root.timeLabel(root.loadedAt))
-    return strings.t("hero.updated").arg(root.timeLabel(root.loadedAt))
+      return strings.tn("hero.running", root.summary.runningPods).arg(Commons.I18n.formatNumber(root.summary.runningPods)).arg(root.timeLabel(root.loadedAt));
+    return strings.t("hero.updated").arg(root.timeLabel(root.loadedAt));
   }
 
   function lastingText(hours) {
     if (hours >= 48)
-      return strings.tn("card.days", Math.floor(hours / 24)).arg(Commons.I18n.formatNumber(Math.floor(hours / 24)))
-    var whole = Math.floor(hours)
-    return strings.tn("card.hours", whole).arg(Commons.I18n.formatNumber(whole))
+      return strings.tn("card.days", Math.floor(hours / 24)).arg(Commons.I18n.formatNumber(Math.floor(hours / 24)));
+    var whole = Math.floor(hours);
+    return strings.tn("card.hours", whole).arg(Commons.I18n.formatNumber(whole));
   }
 
   function statusColor(status) {
@@ -189,18 +192,37 @@ Panel {
     // otherwise. Themes have no green to lean on, and their accent can sit
     // close to the urgent colour.
     if (status === "running" || status === "starting")
-      return root.foreground
+      return root.foreground;
     if (status === "error")
-      return root.urgent
-    return root.dim
+      return root.urgent;
+    return root.dim;
+  }
+
+  // Keep the keyboard cursor's row in view, scrolling the panel as the
+  // built-in Dropbox panel does.
+  onCursorChanged: {
+    if (root.cursor < 0)
+      return;
+    var item = root.cursor < root.pods.length ? podColumn.children[root.cursor] : endpointColumn.children[root.cursor - root.pods.length];
+    if (!item)
+      return;
+    var margin = Style.space(6);
+    var top = item.mapToItem(flick.contentItem, 0, 0).y;
+    var bottom = top + item.height;
+    var maxY = Math.max(0, flick.contentHeight - flick.height);
+    if (top < flick.contentY + margin)
+      flick.contentY = Math.max(0, top - margin);
+    else if (bottom > flick.contentY + flick.height - margin)
+      flick.contentY = Math.min(maxY, bottom + margin - flick.height);
   }
 
   onOpenedChanged: {
-    root.cursor = -1
+    root.cursor = -1;
+    flick.contentY = 0;
     if (!root.opened)
-      root.shownLabel = root.barLabel
+      root.shownLabel = root.barLabel;
     if (root.opened)
-      root.refresh()
+      root.refresh();
   }
   Component.onCompleted: root.refresh()
 
@@ -243,9 +265,9 @@ Panel {
     tooltipText: root.tooltip
     onPressed: function (mouseButton) {
       if (mouseButton === Qt.RightButton)
-        root.refresh()
+        root.refresh();
       else
-        root.toggle()
+        root.toggle();
     }
   }
 
@@ -266,221 +288,226 @@ Panel {
       Keys.priority: Keys.BeforeItem
       Keys.onPressed: function (event) {
         if (root.handleKey(event))
-          event.accepted = true
+          event.accepted = true;
       }
     }
 
-    Column {
-      id: content
+    Flickable {
+      id: flick
 
-      width: parent.width
-      spacing: Style.space(12)
+      anchors.fill: parent
+      contentWidth: width
+      contentHeight: content.implicitHeight
+      clip: true
+      boundsBehavior: Flickable.StopAtBounds
+      flickableDirection: Flickable.VerticalFlick
+      interactive: contentHeight > height
+      ScrollBar.vertical: ScrollBar {
+        policy: ScrollBar.AsNeeded
+      }
 
-      // ── Header ───────────────────────────────────────────────────────
-      PanelHero {
-        width: parent.width
-        title: strings.t("hero.title")
-        meta: root.heroMeta
-        foreground: root.foreground
-        fontFamily: root.fontFamily
-        iconComponent: Component {
-          Text {
-            textFormat: Text.PlainText
-            text: root.glyph
-            color: root.foreground
-            font.family: root.fontFamily
-            font.pixelSize: Style.font.display
+      Column {
+        id: content
+
+        width: flick.width
+        spacing: Style.space(12)
+
+        // ── Header ───────────────────────────────────────────────────────
+        PanelHero {
+          width: parent.width
+          title: strings.t("hero.title")
+          meta: root.heroMeta
+          foreground: root.foreground
+          fontFamily: root.fontFamily
+          iconComponent: Component {
+            Text {
+              textFormat: Text.PlainText
+              text: root.glyph
+              color: root.foreground
+              font.family: root.fontFamily
+              font.pixelSize: Style.font.display
+            }
+          }
+
+          trailingControl: Component {
+            Row {
+              spacing: Style.space(6)
+
+              HeroButton {
+                glyph: root.glyphRefresh
+                tooltip: strings.t("button.refresh")
+                fontFamily: root.fontFamily
+                opacity: root.busy ? 0.45 : 1
+                onClicked: root.refresh()
+              }
+
+              HeroButton {
+                glyph: root.glyphOpen
+                tooltip: strings.t("button.console")
+                fontFamily: root.fontFamily
+                onClicked: root.openUrl(root.consoleUrl)
+              }
+            }
           }
         }
 
-        trailingControl: Component {
-          Row {
-            spacing: Style.space(6)
+        PanelSeparator {
+          foreground: root.foreground
+        }
 
-            HeroButton {
-              glyph: root.glyphRefresh
-              tooltip: strings.t("button.refresh")
-              fontFamily: root.fontFamily
-              opacity: root.busy ? 0.45 : 1
-              onClicked: root.refresh()
+        // ── Can't read the account ───────────────────────────────────────
+        CursorSurface {
+          width: parent.width
+          visible: root.errorCode !== ""
+          bordered: true
+          foreground: root.foreground
+          implicitHeight: errorRow.implicitHeight + Style.space(28)
+
+          RowLayout {
+            id: errorRow
+
+            anchors.left: parent.left
+            anchors.right: parent.right
+            anchors.verticalCenter: parent.verticalCenter
+            anchors.margins: Style.space(14)
+            spacing: Style.space(10)
+
+            Text {
+              Layout.alignment: Qt.AlignTop
+              textFormat: Text.PlainText
+              text: root.glyphWarning
+              color: root.urgent
+              font.family: root.fontFamily
+              font.pixelSize: Style.font.icon
             }
 
-            HeroButton {
-              glyph: root.glyphOpen
-              tooltip: strings.t("button.console")
-              fontFamily: root.fontFamily
-              onClicked: root.openUrl(root.consoleUrl)
+            Text {
+              Layout.fillWidth: true
+              textFormat: Text.PlainText
+              wrapMode: Text.Wrap
+              text: strings.t(Runpod.errorKey(root.errorCode))
+              color: root.foreground
+              font.family: root.fontFamily
+              font.pixelSize: Style.font.body
             }
           }
         }
-      }
 
-      PanelSeparator {
-        foreground: root.foreground
-      }
+        // ── Account ──────────────────────────────────────────────────────
+        Column {
+          width: parent.width
+          visible: root.loaded
+          spacing: Style.spacing.labelGap
 
-      // ── Can't read the account ───────────────────────────────────────
-      CursorSurface {
-        width: parent.width
-        visible: root.errorCode !== ""
-        bordered: true
-        foreground: root.foreground
-        implicitHeight: errorRow.implicitHeight + Style.space(28)
+          InfoPair {
+            label: strings.t("card.balance")
+            value: root.summary.balance === null ? "—" : root.money(root.summary.balance)
+            valueColor: root.summary.lowBalance ? root.urgent : root.foreground
+          }
 
-        RowLayout {
-          id: errorRow
+          InfoPair {
+            label: strings.t("card.spend")
+            value: root.summary.spendPerHr === null ? "—" : root.perHour(root.summary.spendPerHr)
+          }
 
-          anchors.left: parent.left
-          anchors.right: parent.right
-          anchors.verticalCenter: parent.verticalCenter
-          anchors.margins: Style.space(14)
-          spacing: Style.space(10)
-
-          Text {
-            Layout.alignment: Qt.AlignTop
-            textFormat: Text.PlainText
-            text: root.glyphWarning
-            color: root.urgent
-            font.family: root.fontFamily
-            font.pixelSize: Style.font.icon
+          InfoPair {
+            visible: root.summary.hoursLeft !== null
+            label: strings.t("card.left")
+            value: root.summary.hoursLeft === null ? "" : root.lastingText(root.summary.hoursLeft)
           }
 
           Text {
-            Layout.fillWidth: true
+            width: parent.width
+            visible: root.summary.lowBalance
+            topPadding: Style.space(2)
             textFormat: Text.PlainText
             wrapMode: Text.Wrap
-            text: strings.t(Runpod.errorKey(root.errorCode))
-            color: root.foreground
+            text: strings.t("card.low").arg(Commons.I18n.formatNumber(root.lowBalance))
+            color: root.urgent
             font.family: root.fontFamily
-            font.pixelSize: Style.font.body
+            font.pixelSize: Style.font.bodySmall
           }
         }
-      }
 
-      // ── Account ──────────────────────────────────────────────────────
-      Column {
-        width: parent.width
-        visible: root.loaded
-        spacing: Style.spacing.labelGap
-
-        InfoPair {
-          label: strings.t("card.balance")
-          value: root.summary.balance === null ? "—" : root.money(root.summary.balance)
-          valueColor: root.summary.lowBalance ? root.urgent : root.foreground
+        PanelSeparator {
+          visible: root.loaded
+          foreground: root.foreground
         }
 
-        InfoPair {
-          label: strings.t("card.spend")
-          value: root.summary.spendPerHr === null ? "—" : root.perHour(root.summary.spendPerHr)
+        // ── Pods ─────────────────────────────────────────────────────────
+        SectionHeading {
+          visible: root.loaded
+          text: strings.t("card.pods")
+          count: root.pods.length
         }
 
-        InfoPair {
-          visible: root.summary.hoursLeft !== null
-          label: strings.t("card.left")
-          value: root.summary.hoursLeft === null ? "" : root.lastingText(root.summary.hoursLeft)
+        EmptyLine {
+          visible: root.loaded && root.pods.length === 0
+          text: root.summary.pods ? strings.t("card.noPods") : strings.t("card.listFailed")
         }
 
-        Text {
+        Column {
+          id: podColumn
+
           width: parent.width
-          visible: root.summary.lowBalance
-          topPadding: Style.space(2)
-          textFormat: Text.PlainText
-          wrapMode: Text.Wrap
-          text: strings.t("card.low").arg(Commons.I18n.formatNumber(root.lowBalance))
-          color: root.urgent
-          font.family: root.fontFamily
-          font.pixelSize: Style.font.bodySmall
-        }
-      }
+          visible: root.pods.length > 0
+          spacing: Style.space(2)
 
-      PanelSeparator {
-        visible: root.loaded
-        foreground: root.foreground
-      }
+          Repeater {
+            model: root.pods
 
-      // ── Pods ─────────────────────────────────────────────────────────
-      SectionHeading {
-        visible: root.loaded
-        text: strings.t("card.pods")
-        count: root.pods.length
-      }
+            Row_ {
+              required property var modelData
+              required property int index
 
-      EmptyLine {
-        visible: root.loaded && root.pods.length === 0
-        text: root.summary.pods ? strings.t("card.noPods") : strings.t("card.listFailed")
-      }
-
-      ListView {
-        id: podList
-
-        width: parent.width
-        height: visible ? Math.min(contentHeight, Style.space(216)) : 0
-        visible: root.pods.length > 0
-        clip: true
-        spacing: Style.space(2)
-        model: root.pods
-        boundsBehavior: Flickable.StopAtBounds
-        interactive: contentHeight > height
-        currentIndex: root.cursor < root.pods.length ? root.cursor : -1
-        ScrollBar.vertical: ScrollBar {
-          policy: ScrollBar.AsNeeded
+              width: podColumn.width
+              rowIndex: index
+              glyphText: modelData.status === "stopped" || modelData.status === "unknown" ? root.glyphDotOff : root.glyphDot
+              glyphColor: root.statusColor(modelData.status)
+              title: modelData.name
+              meta: strings.t("status." + modelData.status) + (modelData.gpu !== "" ? " · " + modelData.gpu : "")
+              metaColor: modelData.status === "error" ? root.urgent : root.dim
+              trailing: (modelData.status === "running" || modelData.status === "starting") && modelData.costPerHr !== null ? root.perHour(modelData.costPerHr) : ""
+            }
+          }
         }
 
-        delegate: Row_ {
-          required property var modelData
-          required property int index
-
-          width: ListView.view.width
-          rowIndex: index
-          glyphText: modelData.status === "stopped" || modelData.status === "unknown" ? root.glyphDotOff : root.glyphDot
-          glyphColor: root.statusColor(modelData.status)
-          title: modelData.name
-          meta: strings.t("status." + modelData.status) + (modelData.gpu !== "" ? " · " + modelData.gpu : "")
-          metaColor: modelData.status === "error" ? root.urgent : root.dim
-          trailing: (modelData.status === "running" || modelData.status === "starting") && modelData.costPerHr !== null ? root.perHour(modelData.costPerHr) : ""
-        }
-      }
-
-      // ── Serverless ───────────────────────────────────────────────────
-      SectionHeading {
-        visible: root.loaded
-        text: strings.t("card.endpoints")
-        count: root.endpoints.length
-      }
-
-      EmptyLine {
-        visible: root.loaded && root.endpoints.length === 0
-        text: root.summary.endpoints ? strings.t("card.noEndpoints") : strings.t("card.listFailed")
-      }
-
-      ListView {
-        id: endpointList
-
-        width: parent.width
-        height: visible ? Math.min(contentHeight, Style.space(160)) : 0
-        visible: root.endpoints.length > 0
-        clip: true
-        spacing: Style.space(2)
-        model: root.endpoints
-        boundsBehavior: Flickable.StopAtBounds
-        interactive: contentHeight > height
-        currentIndex: root.cursor >= root.pods.length ? root.cursor - root.pods.length : -1
-        ScrollBar.vertical: ScrollBar {
-          policy: ScrollBar.AsNeeded
+        // ── Serverless ───────────────────────────────────────────────────
+        SectionHeading {
+          visible: root.loaded
+          text: strings.t("card.endpoints")
+          count: root.endpoints.length
         }
 
-        delegate: Row_ {
-          required property var modelData
-          required property int index
+        EmptyLine {
+          visible: root.loaded && root.endpoints.length === 0
+          text: root.summary.endpoints ? strings.t("card.noEndpoints") : strings.t("card.listFailed")
+        }
 
-          width: ListView.view.width
-          rowIndex: root.pods.length + index
-          glyphText: root.glyphEndpoint
-          glyphColor: root.foreground
-          title: modelData.name
-          meta: modelData.workersMin !== null && modelData.workersMax !== null ? strings.t("card.workers").arg(Commons.I18n.formatNumber(modelData.workersMin)).arg(Commons.I18n.formatNumber(modelData.workersMax)) : ""
-          metaColor: root.dim
-          trailing: ""
+        Column {
+          id: endpointColumn
+
+          width: parent.width
+          visible: root.endpoints.length > 0
+          spacing: Style.space(2)
+
+          Repeater {
+            model: root.endpoints
+
+            Row_ {
+              required property var modelData
+              required property int index
+
+              width: endpointColumn.width
+              rowIndex: root.pods.length + index
+              glyphText: root.glyphEndpoint
+              glyphColor: root.foreground
+              title: modelData.name
+              meta: modelData.workersMin !== null && modelData.workersMax !== null ? strings.t("card.workers").arg(Commons.I18n.formatNumber(modelData.workersMin)).arg(Commons.I18n.formatNumber(modelData.workersMax)) : ""
+              metaColor: root.dim
+              trailing: ""
+            }
+          }
         }
       }
     }

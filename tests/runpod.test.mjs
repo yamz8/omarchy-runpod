@@ -109,3 +109,10 @@ test("collections are bounded", () => {
   assert.equal(r.summarize({ pods: many, endpoints: many }, 0).pods.length, 100)
   assert.equal(r.summarize({ pods: many, endpoints: many }, 0).endpoints.length, 100)
 })
+
+test("names sort with their numbers in order", () => {
+  const names = ["experiment-10", "experiment-4", "Experiment-2", "experiment-11", "alpha", "experiment-4b"]
+  assert.deepEqual(plain(names.slice().sort(r.compareNames)), ["alpha", "Experiment-2", "experiment-4", "experiment-4b", "experiment-10", "experiment-11"])
+  const s = r.summarize({ pods: [{ name: "run-10", desiredStatus: "EXITED" }, { name: "run-9", desiredStatus: "EXITED" }] }, 0)
+  assert.deepEqual(plain(s.pods.map((p) => p.name)), ["run-9", "run-10"])
+})

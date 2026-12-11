@@ -78,6 +78,22 @@ function podStatus(pod) {
 
 var STATUS_ORDER = { error: 0, running: 1, starting: 2, unknown: 3, stopped: 4 }
 
+// Names in reading order: numbers inside them compare as numbers, so
+// "run-4" comes before "run-10"; letters compare without case.
+function compareNames(a, b) {
+  var x = String(a).toLowerCase().match(/\d+|\D+/g) || []
+  var y = String(b).toLowerCase().match(/\d+|\D+/g) || []
+  for (var i = 0; i < Math.min(x.length, y.length); i++) {
+    if (x[i] === y[i])
+      continue
+    var nx = /^\d/.test(x[i]), ny = /^\d/.test(y[i])
+    if (nx && ny && Number(x[i]) !== Number(y[i]))
+      return Number(x[i]) - Number(y[i])
+    return x[i] < y[i] ? -1 : 1
+  }
+  return x.length - y.length
+}
+
 function gpuLabel(pod) {
   var gpu = pod.gpu && typeof pod.gpu === "object" ? pod.gpu : {}
   var machine = pod.machine && typeof pod.machine === "object" ? pod.machine : {}
@@ -107,7 +123,7 @@ function normalizePods(list) {
   }
   pods.sort(function (a, b) {
     var d = STATUS_ORDER[a.status] - STATUS_ORDER[b.status]
-    return d !== 0 ? d : (a.name < b.name ? -1 : a.name > b.name ? 1 : 0)
+    return d !== 0 ? d : compareNames(a.name, b.name)
   })
   return pods
 }
@@ -128,7 +144,7 @@ function normalizeEndpoints(list) {
       workersMax: isFinite(max) && max >= 0 && max < 10000 ? Math.round(max) : null
     })
   }
-  endpoints.sort(function (a, b) { return a.name < b.name ? -1 : a.name > b.name ? 1 : 0 })
+  endpoints.sort(function (a, b) { return compareNames(a.name, b.name) })
   return endpoints
 }
 

@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.2.2 — 2026-12-11
+
+- Long lists no longer spill past the panel: the content scrolls as one
+  inside the 560-pixel cap, as Omarchy's Dropbox panel does, and the
+  keyboard cursor scrolls its row into view.
+- Pods and endpoints sort with the numbers in their names in order
+  (run-4 before run-10).
+
 ## 0.2.1 — 2026-12-11
 
 - A refresh that fails after an earlier one worked now says so: the error
