@@ -65,5 +65,17 @@
   "part.pods": "Pods %1",
   "part.serverless": "Serverless %1",
   "part.storage": "Storage %1",
-  "card.nothing": "No pods or serverless endpoints"
+  "card.nothing": "No pods or serverless endpoints",
+  "uptime.minutes": {
+    "one": "up %1 min",
+    "other": "up %1 min"
+  },
+  "uptime.hours": {
+    "one": "up %1 h",
+    "other": "up %1 h"
+  },
+  "uptime.days": {
+    "one": "up %1 day",
+    "other": "up %1 days"
+  }
 }

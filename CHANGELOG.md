@@ -1,5 +1,16 @@
 # Changelog
 
+## 0.3.2 — 2026-12-12
+
+- Fix: a real pod showed no GPU. runpodctl 3.2.0 prints a flat `gpuId`
+  ("NVIDIA GeForce RTX 4090"), which the card did not read; earlier test
+  pods had used a nested shape that runpodctl never prints. The id is now
+  mapped to Runpod's short name from the GPU list ("RTX 4090"), falling
+  back to dropping the vendor words; a pod with no GPU says CPU.
+- Running pods say how long they have been up (runpodctl's uptimeSeconds).
+- A test pins the exact field set of `runpodctl pod list --all -o json` at
+  v3.2.0, and the README screenshot is rendered from that shape.
+
 ## 0.3.1 — 2026-12-12
 
 - While the account loads, the headline numbers show as dim dashes, so the

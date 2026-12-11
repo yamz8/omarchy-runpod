@@ -94,17 +94,38 @@ function compareNames(a, b) {
   return x.length - y.length
 }
 
-function gpuLabel(pod) {
+// runpodctl 3.x prints a flat gpuId ("NVIDIA GeForce RTX 4090") and
+// gpuCount; Runpod's short name for it comes from the GPU list (`names`,
+// gpuId to displayName), or the vendor words come off. The nested gpu and
+// machine objects are what Runpod's other APIs return.
+function shortGpu(id) {
+  return String(id).replace(/^(NVIDIA|AMD)\s+/i, "").replace(/^(GeForce|Radeon)\s+/i, "")
+}
+
+function gpuLabel(pod, names) {
   var gpu = pod.gpu && typeof pod.gpu === "object" ? pod.gpu : {}
   var machine = pod.machine && typeof pod.machine === "object" ? pod.machine : {}
-  var name = cleanText(gpu.displayName || machine.gpuDisplayName || gpu.id || machine.gpuTypeId || pod.gpuTypeId, 40)
+  var id = pod.gpuId || pod.gpuTypeId || gpu.id || machine.gpuTypeId || ""
+  var known = names && typeof id === "string" && Object.prototype.hasOwnProperty.call(names, id) ? names[id] : ""
+  var name = cleanText(gpu.displayName || machine.gpuDisplayName || known || (id ? shortGpu(id) : ""), 40)
   var count = Number(gpu.count !== undefined ? gpu.count : pod.gpuCount)
   if (name === "")
-    return Number(pod.vcpuCount) > 0 ? "CPU" : ""
+    return Number(pod.vcpuCount) > 0 || count === 0 ? "CPU" : ""
   return isFinite(count) && count > 1 && count < 1000 ? count + "× " + name : name
 }
 
-function normalizePods(list) {
+function gpuNames(list) {
+  var names = {}
+  if (Array.isArray(list))
+    for (var i = 0; i < list.length; i++) {
+      var g = list[i]
+      if (g && typeof g.gpuId === "string" && typeof g.displayName === "string")
+        names[g.gpuId] = g.displayName
+    }
+  return names
+}
+
+function normalizePods(list, names) {
   if (!Array.isArray(list))
     return null
   var pods = []
@@ -117,8 +138,10 @@ function normalizePods(list) {
       id: cleanText(p.id, 40),
       name: cleanText(p.name) || cleanText(p.id, 40),
       status: podStatus(p),
-      gpu: gpuLabel(p),
-      costPerHr: cost !== null && cost >= 0 ? cost : null
+      gpu: gpuLabel(p, names),
+      costPerHr: cost !== null && cost >= 0 ? cost : null,
+      // runpodctl gives it only while the container runs.
+      uptime: amount(p.uptimeSeconds) !== null && p.uptimeSeconds >= 0 ? amount(p.uptimeSeconds) : null
     })
   }
   pods.sort(function (a, b) {
@@ -193,7 +216,7 @@ function summarize(data, lowBalance) {
   var spend = amount(d.spendPerHr)
   if (spend !== null && spend < 0)
     spend = null
-  var pods = normalizePods(d.pods)
+  var pods = normalizePods(d.pods, gpuNames(d.gpus))
   var endpoints = normalizeEndpoints(d.endpoints)
   var running = 0, failed = 0
   if (pods)

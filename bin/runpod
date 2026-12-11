@@ -108,7 +108,7 @@ summary)
         monthServerless: total($b[1]),
         monthStorage: total($b[2]),
         gpus: (if ($gpus[0] | type) == "array" then [$gpus[0][0:100][] | select(type == "object")
-          | {displayName, memoryInGb, communityPricePerHr, securePricePerHr, stockStatus, available}] else null end)
+          | {gpuId, displayName, memoryInGb, communityPricePerHr, securePricePerHr, stockStatus, available}] else null end)
       }}' 2>/dev/null || fail UNREADABLE "Could not read runpodctl's answer" 14
   ;;
 *)

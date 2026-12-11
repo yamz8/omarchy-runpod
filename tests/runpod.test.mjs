@@ -66,7 +66,7 @@ test("summarize sorts pods, counts running and failed, and prices them", () => {
     endpoints: [{ id: "e1", name: "whisper", workersMin: 0, workersMax: 3 }],
   }, 5)
   assert.deepEqual(plain(s.pods.map((p) => [p.name, p.status, p.gpu])), [
-    ["broken", "error", "NVIDIA A40"],
+    ["broken", "error", "A40"],
     ["alpha", "running", "2× RTX 4090"],
     ["d", "starting", "CPU"],
     ["zeta", "stopped", ""],
@@ -140,4 +140,21 @@ test("spend figures pass through, missing ones stay null", () => {
   assert.equal(s.spentToday, 0)
   assert.equal(s.monthPods, null)
   assert.equal(s.monthStorage, null)
+})
+
+test("pods in runpodctl 3.2.0's own shape get their GPU name, cost and uptime", () => {
+  // Field for field what `runpodctl pod list --all -o json` prints (cmd/pod/list.go at v3.2.0).
+  const pods = [
+    { id: "a1", name: "train", desiredStatus: "RUNNING", runtimeStatus: "running", imageName: "x", gpuId: "NVIDIA GeForce RTX 4090", gpuCount: 1, volumeInGb: 20, costPerHr: 0.69, createdAt: "2026-12-12T00:00:00Z", uptimeSeconds: 7260 },
+    { id: "b2", name: "big", desiredStatus: "RUNNING", runtimeStatus: "initializing", imageName: "x", gpuId: "NVIDIA H100 80GB HBM3", gpuCount: 2, volumeInGb: 20, costPerHr: 5.38 },
+    { id: "c3", name: "cpu-box", desiredStatus: "EXITED", runtimeStatus: "stopped", imageName: "x", gpuCount: 0, volumeInGb: 0 }
+  ]
+  const gpus = [{ gpuId: "NVIDIA GeForce RTX 4090", displayName: "RTX 4090" }]
+  const s = r.summarize({ pods, gpus }, 0)
+  assert.deepEqual(plain(s.pods.map((p) => [p.name, p.status, p.gpu, p.costPerHr, p.uptime])), [
+    ["train", "running", "RTX 4090", 0.69, 7260],
+    ["big", "starting", "2× H100 80GB HBM3", 5.38, null],
+    ["cpu-box", "stopped", "CPU", null, null]
+  ])
+  assert.equal(s.runningPods, 2)
 })

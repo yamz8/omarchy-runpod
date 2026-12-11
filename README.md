@@ -11,7 +11,8 @@ Your [Runpod](https://www.runpod.io) account from the Omarchy bar.
   built-in ones. It leads with three numbers: balance, burn rate and how
   long the balance lasts. Then what you spent today and this month (split
   into pods, serverless and storage when more than one cost something),
-  every pod (status, GPU, price per hour) and your serverless endpoints.
+  every pod (status, GPU, how long it has been up, price per hour) and your
+  serverless endpoints.
   While nothing runs, it also shows what six common GPUs cost right now
   (RTX 4090 and 5090, L40S, A100, H100, H200) and how much stock Runpod has.
   Clicking a row opens Runpod's console (the pods or serverless page). **Right-click** refreshes.

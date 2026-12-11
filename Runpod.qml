@@ -202,6 +202,15 @@ Panel {
     return parts.length > 1 ? parts.join(" · ") : "";
   }
 
+  // How long a pod has been up: minutes, then hours, then days.
+  function uptimeText(seconds) {
+    if (seconds >= 172800)
+      return strings.tn("uptime.days", Math.floor(seconds / 86400)).arg(Commons.I18n.formatNumber(Math.floor(seconds / 86400)));
+    if (seconds >= 3600)
+      return strings.tn("uptime.hours", Math.floor(seconds / 3600)).arg(Commons.I18n.formatNumber(Math.floor(seconds / 3600)));
+    return strings.tn("uptime.minutes", Math.floor(seconds / 60)).arg(Commons.I18n.formatNumber(Math.floor(seconds / 60)));
+  }
+
   function lastingText(hours) {
     if (hours >= 48)
       return strings.tn("card.days", Math.floor(hours / 24)).arg(Commons.I18n.formatNumber(Math.floor(hours / 24)));
@@ -523,7 +532,9 @@ Panel {
               glyphText: modelData.status === "stopped" || modelData.status === "unknown" ? root.glyphDotOff : root.glyphDot
               glyphColor: root.statusColor(modelData.status)
               title: modelData.name
-              meta: strings.t("status." + modelData.status) + (modelData.gpu !== "" ? " · " + modelData.gpu : "")
+              meta: [strings.t("status." + modelData.status), modelData.gpu, modelData.status === "running" && modelData.uptime !== null ? root.uptimeText(modelData.uptime) : ""].filter(function (s) {
+                return s !== "";
+              }).join(" · ")
               metaColor: modelData.status === "error" ? root.urgent : root.dim
               trailing: (modelData.status === "running" || modelData.status === "starting") && modelData.costPerHr !== null ? root.perHour(modelData.costPerHr) : ""
             }

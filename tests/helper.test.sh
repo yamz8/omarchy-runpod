@@ -61,7 +61,7 @@ check "only read commands run" "$(cut -d' ' -f1-2 "$work/calls" | sort | tr '\n'
 check "billing asks from the 1st of the month" "$(grep -c -- "--start-time $(date -u +%Y-%m-01)T00:00:00Z --end-time" "$work/calls")" 3
 check "month spend adds every kind" "$(jq -c '[.data.spentMonth, .data.monthPods, .data.monthServerless, .data.monthStorage]' <<<"$out")" '[2.75,2.5,0,0.25]'
 check "today counts only today's buckets" "$(jq -c .data.spentToday <<<"$out")" 0.5
-check "gpus keep only what the card shows" "$(jq -c '.data.gpus[0] | keys' <<<"$out")" '["available","communityPricePerHr","displayName","memoryInGb","securePricePerHr","stockStatus"]' 
+check "gpus keep only what the card shows" "$(jq -c '.data.gpus[0] | keys' <<<"$out")" '["available","communityPricePerHr","displayName","gpuId","memoryInGb","securePricePerHr","stockStatus"]' 
 check "update check is off" "$(grep -vc 'nocheck=1' "$work/calls")" 0
 
 reset
