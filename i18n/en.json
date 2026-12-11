@@ -22,9 +22,6 @@
     "one": "%1 pod running · %2",
     "other": "%1 pods running · %2"
   },
-  "card.balance": "Balance",
-  "card.spend": "Spending",
-  "card.left": "Lasts about",
   "card.hours": {
     "one": "%1 hour",
     "other": "%1 hours"
@@ -37,7 +34,6 @@
   "card.podsCount": "PODS · %1",
   "card.endpoints": "SERVERLESS",
   "card.endpointsCount": "SERVERLESS · %1",
-  "card.nothing": "No pods or serverless endpoints",
   "card.listFailed": "Could not load this list",
   "card.workers": "Workers %1–%2",
   "status.running": "Running",
@@ -53,7 +49,6 @@
   "error.timeout": "Runpod did not answer in time",
   "error.oversized": "Runpod's answer was too large",
   "error.generic": "Could not read your Runpod account",
-  "perDay": "$%1/day",
   "stat.balance": "BALANCE",
   "stat.burn": "BURN",
   "stat.left": "LASTS",
@@ -61,14 +56,13 @@
   "card.spent": "SPENT",
   "card.today": "Today",
   "card.month": "This month",
-  "card.breakdown": "Pods %1 · Serverless %2 · Storage %3",
-  "card.idle": "BILLING WHILE IDLE",
-  "idle.pod": "Stopped pod · disk",
-  "idle.volume": "Network volume",
   "card.gpus": "GPUS NOW",
   "gpu.name": "%1 · %2 GB",
   "stock.high": "High",
   "stock.medium": "Medium",
   "stock.low": "Low",
-  "stock.none": "Sold out"
+  "stock.none": "Sold out",
+  "part.pods": "Pods %1",
+  "part.serverless": "Serverless %1",
+  "part.storage": "Storage %1"
 }

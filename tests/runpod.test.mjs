@@ -116,3 +116,28 @@ test("names sort with their numbers in order", () => {
   const s = r.summarize({ pods: [{ name: "run-10", desiredStatus: "EXITED" }, { name: "run-9", desiredStatus: "EXITED" }] }, 0)
   assert.deepEqual(plain(s.pods.map((p) => p.name)), ["run-9", "run-10"])
 })
+
+test("the GPU board picks common cards, cheapest price, and stock", () => {
+  const gpus = [
+    { displayName: "H100 SXM", memoryInGb: 80, communityPricePerHr: 2.69, securePricePerHr: 4.39, stockStatus: "High" },
+    { displayName: "RTX 4090", memoryInGb: 24, communityPricePerHr: null, securePricePerHr: 0.89, stockStatus: "Low" },
+    { displayName: "B300", memoryInGb: 288, securePricePerHr: 9.29, stockStatus: "High" },
+    { displayName: "L40S", memoryInGb: 48, securePricePerHr: 1.09, stockStatus: "Medium", available: false },
+    { displayName: "A100 SXM", memoryInGb: 80, stockStatus: "weird" }
+  ]
+  assert.deepEqual(plain(r.summarize({ gpus }, 0).gpus), [
+    { name: "RTX 4090", memory: 24, price: 0.89, stock: "low" },
+    { name: "L40S", memory: 48, price: 1.09, stock: "none" },
+    { name: "A100 SXM", memory: 80, price: null, stock: "none" },
+    { name: "H100 SXM", memory: 80, price: 2.69, stock: "high" }
+  ])
+  assert.deepEqual(plain(r.summarize({ gpus: null }, 0).gpus), [])
+})
+
+test("spend figures pass through, missing ones stay null", () => {
+  const s = r.summarize({ spentMonth: 31.2, spentToday: 0, monthPods: "x" }, 0)
+  assert.equal(s.spentMonth, 31.2)
+  assert.equal(s.spentToday, 0)
+  assert.equal(s.monthPods, null)
+  assert.equal(s.monthStorage, null)
+})

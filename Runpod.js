@@ -187,14 +187,6 @@ function normalizeGpus(list) {
   return out
 }
 
-function normalizeIdle(list) {
-  if (!Array.isArray(list))
-    return []
-  return list.slice(0, MAX_ITEMS).map(function (x) {
-    return { name: cleanText(x && x.name, 80), kind: x && x.kind === "volume" ? "volume" : "pod", perDay: amount(x && x.perDay) }
-  })
-}
-
 function summarize(data, lowBalance) {
   var d = data && typeof data === "object" ? data : {}
   var balance = amount(d.balance)
@@ -227,7 +219,6 @@ function summarize(data, lowBalance) {
     monthPods: amount(d.monthPods),
     monthServerless: amount(d.monthServerless),
     monthStorage: amount(d.monthStorage),
-    idle: normalizeIdle(d.idle),
     gpus: normalizeGpus(d.gpus)
   }
 }

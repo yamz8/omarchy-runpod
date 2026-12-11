@@ -6,16 +6,22 @@ Your [Runpod](https://www.runpod.io) account from the Omarchy bar.
   spend (`$1.38/hr`), and it turns the urgent colour when the balance drops
   below a threshold (default $5) or a pod is in an error state.
 - **Click:** a panel built like Omarchy's own, the same size as the
-  built-in ones: your balance, hourly spend and how long the balance lasts,
-  then every pod (status, GPU, price per hour) and your serverless endpoints.
+  built-in ones. It leads with three numbers: balance, burn rate and how
+  long the balance lasts. Then what you spent today and this month (split
+  into pods, serverless and storage when more than one cost something),
+  every pod (status, GPU, price per hour) and your serverless endpoints.
+  While nothing runs, it also shows what six common GPUs cost right now
+  (RTX 4090 and 5090, L40S, A100, H100, H200) and how much stock Runpod has.
   Clicking a row opens Runpod's console (the pods or serverless page). **Right-click** refreshes.
 - **Keys** while it is open: arrows or `j`/`k` move, `Enter` opens the row,
   `r` refreshes, `o` opens the console, `Esc` closes, `Tab` moves to the next
   panel. `omarchy-shell yamz8.runpod toggle` opens it from a keybinding.
 
 It is **read-only**. It never starts, stops or creates anything. Every call
-goes through `bin/runpod`, which runs three read commands of Runpod's official
-CLI: `runpodctl user`, `runpodctl pod list --all` and `runpodctl serverless list`.
+goes through `bin/runpod`, which runs read commands of Runpod's official CLI:
+`runpodctl user`, `pod list --all`, `serverless list`, `gpu list`, and
+`billing pods|serverless|network-volume` for this month by day. "Today" is
+Runpod's billing day, which runs on UTC.
 
 ## Requirements
 

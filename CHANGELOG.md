@@ -1,5 +1,19 @@
 # Changelog
 
+## 0.3.0 — 2026-12-12
+
+- The panel leads with three headline numbers: balance, burn rate and how
+  long the balance lasts, the urgent ones in red.
+- New: what you spent today and this month, from Runpod's billing, split
+  into pods, serverless and storage when more than one of them cost
+  something.
+- New: while nothing runs, a board of six common GPUs with their cheapest
+  hourly price right now and Runpod's stock level, for choosing what to
+  start. It steps aside while pods run, so the panel stays scroll-free.
+- The helper runs its read commands side by side; a refresh takes about two
+  seconds. Billing or GPU prices that fail to load are left out, never
+  shown as zero.
+
 ## 0.2.5 — 2026-12-11
 
 - Tidier panel, compared side by side with Omarchy's Tailscale and

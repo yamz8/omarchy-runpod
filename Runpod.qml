@@ -10,9 +10,10 @@ import "Runpod.js" as Runpod
 // A Runpod account from the Omarchy bar. The icon alone sits on the bar; while
 // pods run it carries the hourly spend, and it turns the urgent colour when
 // the balance is low or a pod has failed. The panel, built like Omarchy's own
-// (hero, rule, sections of rows), shows the balance, pods and serverless
-// endpoints.
-// It only ever reads: every call goes through bin/runpod, which runs three
+// (hero, rule, sections of rows), leads with balance, burn rate and time left,
+// then this month's spend, the pods and serverless endpoints, and, while
+// nothing runs, what the common GPUs cost right now.
+// It only ever reads: every call goes through bin/runpod, which runs
 // read-only runpodctl commands.
 Panel {
   id: root
@@ -46,7 +47,6 @@ Panel {
   readonly property string glyphDotOff: "\u{F0766}"
   readonly property string glyphEndpoint: "\u{F0163}"
   readonly property string glyphWarning: "\u{F0026}"
-  readonly property string glyphVolume: "\u{F01BC}"
 
   property var account: null
   property string errorCode: ""
@@ -61,6 +61,9 @@ Panel {
   readonly property bool endpointsFailed: root.loaded && root.summary.endpoints === null
   readonly property bool showPods: root.pods.length > 0 || root.podsFailed
   readonly property bool showEndpoints: root.endpoints.length > 0 || root.endpointsFailed
+  // GPU prices help in choosing what to start, so they show while nothing
+  // runs; with pods up the panel is about those instead.
+  readonly property bool showGpus: root.loaded && root.summary.gpus.length > 0 && root.summary.runningPods === 0
 
   // The keyboard cursor over the rows, pods first: -1 until an arrow key or
   // the mouse picks one.
@@ -180,6 +183,19 @@ Panel {
     if (root.summary.runningPods > 0)
       return strings.tn("hero.running", root.summary.runningPods).arg(Commons.I18n.formatNumber(root.summary.runningPods)).arg(root.timeLabel(root.loadedAt));
     return strings.t("hero.updated").arg(root.timeLabel(root.loadedAt));
+  }
+
+  // Where this month's spend went, naming only what cost something; left out
+  // when it all went to one kind, since the total already says that.
+  readonly property string breakdownText: {
+    var s = root.summary, parts = [];
+    if (s.monthPods > 0.005)
+      parts.push(strings.t("part.pods").arg(root.money(s.monthPods)));
+    if (s.monthServerless > 0.005)
+      parts.push(strings.t("part.serverless").arg(root.money(s.monthServerless)));
+    if (s.monthStorage > 0.005)
+      parts.push(strings.t("part.storage").arg(root.money(s.monthStorage)));
+    return parts.length > 1 ? parts.join(" · ") : "";
   }
 
   function lastingText(hours) {
@@ -456,40 +472,11 @@ Panel {
             width: parent.width
             textFormat: Text.PlainText
             elide: Text.ElideRight
-            text: strings.t("card.breakdown").arg(root.money(root.summary.monthPods || 0)).arg(root.money(root.summary.monthServerless || 0)).arg(root.money(root.summary.monthStorage || 0))
+            visible: text !== ""
+            text: root.breakdownText
             color: root.dim
             font.family: root.fontFamily
             font.pixelSize: Style.font.caption
-          }
-        }
-
-        // ── Billing while idle ───────────────────────────────────────────
-        PanelSectionHeader {
-          visible: root.summary.idle.length > 0
-          text: strings.t("card.idle")
-          foreground: root.foreground
-          fontFamily: root.fontFamily
-        }
-
-        Column {
-          width: parent.width
-          visible: root.summary.idle.length > 0
-          spacing: Style.space(2)
-
-          Repeater {
-            model: root.summary.idle
-
-            Row_ {
-              required property var modelData
-
-              width: parent ? parent.width : 0
-              rowIndex: -2
-              glyphText: modelData.kind === "volume" ? root.glyphVolume : root.glyphDotOff
-              glyphColor: root.dim
-              title: modelData.name
-              meta: strings.t(modelData.kind === "volume" ? "idle.volume" : "idle.pod")
-              trailing: modelData.perDay === null ? "" : strings.t("perDay").arg(Commons.I18n.formatNumber(modelData.perDay, 2))
-            }
           }
         }
 
@@ -573,12 +560,12 @@ Panel {
 
         // ── GPUs now ─────────────────────────────────────────────────────
         PanelSeparator {
-          visible: root.summary.gpus.length > 0
+          visible: root.showGpus
           foreground: root.foreground
         }
 
         PanelSectionHeader {
-          visible: root.summary.gpus.length > 0
+          visible: root.showGpus
           text: strings.t("card.gpus")
           foreground: root.foreground
           fontFamily: root.fontFamily
@@ -586,7 +573,7 @@ Panel {
 
         Column {
           width: parent.width
-          visible: root.summary.gpus.length > 0
+          visible: root.showGpus
           spacing: Style.spacing.labelGap
 
           Repeater {
@@ -597,14 +584,6 @@ Panel {
 
               width: parent ? parent.width : 0
               spacing: Style.space(8)
-
-              Text {
-                textFormat: Text.PlainText
-                text: modelData.stock === "none" ? root.glyphDotOff : root.glyphDot
-                color: modelData.stock === "high" || modelData.stock === "medium" ? root.foreground : root.dim
-                font.family: root.fontFamily
-                font.pixelSize: Style.font.caption
-              }
 
               Text {
                 Layout.fillWidth: true
@@ -619,7 +598,7 @@ Panel {
               Text {
                 textFormat: Text.PlainText
                 text: strings.t("stock." + modelData.stock)
-                color: root.dim
+                color: modelData.stock === "none" ? root.urgent : modelData.stock === "low" ? root.dim : root.foreground
                 font.family: root.fontFamily
                 font.pixelSize: Style.font.caption
               }

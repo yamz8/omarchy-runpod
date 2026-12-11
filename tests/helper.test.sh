@@ -17,6 +17,8 @@ case "$1" in
 user) name=user ;;
 pod) name=pods ;;
 serverless) name=endpoints ;;
+billing) name=bill-$2 ;;
+gpu) name=gpus ;;
 esac
 [[ -e $FAKE_DIR/$name.err ]] && { cat "$FAKE_DIR/$name.err" >&2; exit 1; }
 cat "$FAKE_DIR/$name"
@@ -40,6 +42,11 @@ reset() {
   printf '%s' '{"clientBalance":12.5,"currentSpendPerHr":0.69,"email":"someone@example.com","id":"user_x","spendLimit":80}' >"$work/user"
   printf '%s' '[{"id":"p1","name":"train","runtimeStatus":"running","costPerHr":0.69}]' >"$work/pods"
   printf '%s' '[{"id":"e1","name":"whisper","workersMin":0,"workersMax":3}]' >"$work/endpoints"
+  today=$(date -u +%Y-%m-%d)
+  printf '%s' '[{"podId":"p1","startTime":"2000-01-02T00:00:00Z","totalAmount":2},{"podId":"p1","startTime":"'"$today"'T00:00:00Z","totalAmount":0.5}]' >"$work/bill-pods"
+  printf '%s' '[]' >"$work/bill-serverless"
+  printf '%s' '[{"startTime":"2000-01-02T00:00:00Z","totalAmount":0.25}]' >"$work/bill-network-volume"
+  printf '%s' '[{"displayName":"RTX 4090","gpuId":"x","memoryInGb":24,"communityPricePerHr":0.34,"securePricePerHr":0.89,"stockStatus":"Low","available":true,"dataCenterAvailability":[1,2]}]' >"$work/gpus"
 }
 
 reset
@@ -49,7 +56,12 @@ check "balance passes through" "$(jq -c .data.balance <<<"$out")" 12.5
 check "pods pass through" "$(jq -c '.data.pods[0].name' <<<"$out")" '"train"'
 check "endpoints pass through" "$(jq -c '.data.endpoints | length' <<<"$out")" 1
 check "email and id are dropped" "$(grep -c 'someone@example.com\|user_x' <<<"$out")" 0
-check "only read commands run" "$(cut -d'|' -f1 "$work/calls" | tr '\n' ';')" "user -o json ;pod list --all -o json ;serverless list -o json ;"
+check "user is read first" "$(head -n 1 "$work/calls" | cut -d'|' -f1)" "user -o json "
+check "only read commands run" "$(cut -d' ' -f1-2 "$work/calls" | sort | tr '\n' ';')" "billing network-volume;billing pods;billing serverless;gpu list;pod list;serverless list;user -o;"
+check "billing asks from the 1st of the month" "$(grep -c -- "--start-time $(date -u +%Y-%m-01)T00:00:00Z --end-time" "$work/calls")" 3
+check "month spend adds every kind" "$(jq -c '[.data.spentMonth, .data.monthPods, .data.monthServerless, .data.monthStorage]' <<<"$out")" '[2.75,2.5,0,0.25]'
+check "today counts only today's buckets" "$(jq -c .data.spentToday <<<"$out")" 0.5
+check "gpus keep only what the card shows" "$(jq -c '.data.gpus[0] | keys' <<<"$out")" '["available","communityPricePerHr","displayName","memoryInGb","securePricePerHr","stockStatus"]' 
 check "update check is off" "$(grep -vc 'nocheck=1' "$work/calls")" 0
 
 reset
@@ -67,6 +79,16 @@ reset
 printf '%s' '{"error":"boom","code":"server"}' >"$work/pods.err"
 out=$("$here/bin/runpod" summary)
 check "a failed pod list still shows the balance" "$(jq -c '[.data.balance, .data.pods]' <<<"$out")" '[12.5,null]'
+
+reset
+printf '%s' '{"error":"boom","code":"server"}' >"$work/bill-pods.err"
+printf '%s' '{"error":"boom","code":"server"}' >"$work/gpus.err"
+out=$("$here/bin/runpod" summary)
+check "failed billing leaves its part out" "$(jq -c '[.data.monthPods, .data.spentMonth, .data.gpus]' <<<"$out")" '[null,0.25,null]'
+
+reset
+for f in pods serverless network-volume; do printf '%s' '{"error":"boom","code":"server"}' >"$work/bill-$f.err"; done
+check "no billing at all is null, not zero" "$("$here/bin/runpod" summary | jq -c .data.spentMonth)" null
 
 reset
 head -c 3000000 /dev/zero | tr '\0' 'x' >"$work/pods"
