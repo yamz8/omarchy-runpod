@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.2.4 — 2026-12-11
+
+- The mark is now Runpod's outline cube (icon_square_white.svg) with its
+  lines thickened a touch, on the bar and in the panel header. Compared on
+  the bar, the solid mark read as a heavy block beside Omarchy's line icons
+  and its inner cuts blurred; the plain outline was a pixel thin and faint.
+
 ## 0.2.3 — 2026-12-11
 
 - The bar and the panel header show Runpod's own mark, drawn as one shape at

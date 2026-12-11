@@ -60,5 +60,6 @@ omarchy agent look plugin . --set 'account={"balance":42.5,"spendPerHr":0.69,"po
 ## License
 
 MIT. The Runpod mark in `RunpodMark.qml` is Runpod's trademark, drawn from
-`logo/IconDefault.svg` in [runpod/docs](https://github.com/runpod/docs); it is
+`logo/icon_square_white.svg` and `logo/IconDefault.svg` in
+[runpod/docs](https://github.com/runpod/docs); it is
 used only to say which service this plugin is for.
