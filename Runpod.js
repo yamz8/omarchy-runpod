@@ -157,6 +157,44 @@ function hoursLeft(balance, spendPerHr) {
 }
 
 // Everything the bar and the card show, from bin/runpod's data.
+
+// Prototype: the GPUs worth a glance, in this order, by Runpod's display name.
+var GPU_PICKS = ["RTX 4090", "RTX 5090", "L40S", "A100 SXM", "H100 SXM", "H200 SXM"]
+
+function normalizeGpus(list) {
+  if (!Array.isArray(list))
+    return []
+  var byName = {}
+  for (var i = 0; i < list.length; i++) {
+    var g = list[i]
+    if (g && typeof g.displayName === "string")
+      byName[g.displayName] = g
+  }
+  var out = []
+  for (var k = 0; k < GPU_PICKS.length; k++) {
+    var gpu = byName[GPU_PICKS[k]]
+    if (!gpu)
+      continue
+    var prices = [amount(gpu.communityPricePerHr), amount(gpu.securePricePerHr)].filter(function (p) { return p !== null && p > 0 })
+    var stock = gpu.available === false ? "none" : String(gpu.stockStatus || "").toLowerCase()
+    out.push({
+      name: cleanText(gpu.displayName, 40),
+      memory: amount(gpu.memoryInGb),
+      price: prices.length ? Math.min.apply(null, prices) : null,
+      stock: ["high", "medium", "low"].indexOf(stock) >= 0 ? stock : "none"
+    })
+  }
+  return out
+}
+
+function normalizeIdle(list) {
+  if (!Array.isArray(list))
+    return []
+  return list.slice(0, MAX_ITEMS).map(function (x) {
+    return { name: cleanText(x && x.name, 80), kind: x && x.kind === "volume" ? "volume" : "pod", perDay: amount(x && x.perDay) }
+  })
+}
+
 function summarize(data, lowBalance) {
   var d = data && typeof data === "object" ? data : {}
   var balance = amount(d.balance)
@@ -183,6 +221,13 @@ function summarize(data, lowBalance) {
     runningPods: running,
     failedPods: failed,
     lowBalance: low,
-    alert: low || failed > 0
+    alert: low || failed > 0,
+    spentToday: amount(d.spentToday),
+    spentMonth: amount(d.spentMonth),
+    monthPods: amount(d.monthPods),
+    monthServerless: amount(d.monthServerless),
+    monthStorage: amount(d.monthStorage),
+    idle: normalizeIdle(d.idle),
+    gpus: normalizeGpus(d.gpus)
   }
 }

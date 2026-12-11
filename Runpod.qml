@@ -46,6 +46,7 @@ Panel {
   readonly property string glyphDotOff: "\u{F0766}"
   readonly property string glyphEndpoint: "\u{F0163}"
   readonly property string glyphWarning: "\u{F0026}"
+  readonly property string glyphVolume: "\u{F01BC}"
 
   property var account: null
   property string errorCode: ""
@@ -396,27 +397,30 @@ Panel {
           }
         }
 
-        // ── Account ──────────────────────────────────────────────────────
-        Column {
+        // ── Headline numbers ─────────────────────────────────────────────
+        Row {
           width: parent.width
           visible: root.loaded
-          spacing: Style.spacing.labelGap
 
-          InfoPair {
-            label: strings.t("card.balance")
+          Stat {
+            width: parent.width / 3
+            label: strings.t("stat.balance")
             value: root.summary.balance === null ? "—" : root.money(root.summary.balance)
             valueColor: root.summary.lowBalance ? root.urgent : root.foreground
           }
 
-          InfoPair {
-            label: strings.t("card.spend")
-            value: root.summary.spendPerHr === null ? "—" : root.perHour(root.summary.spendPerHr)
+          Stat {
+            width: parent.width / 3
+            label: strings.t("stat.burn")
+            value: root.summary.spending ? root.perHour(root.summary.spendPerHr) : strings.t("stat.idle")
+            valueColor: root.summary.spending ? root.foreground : root.dim
           }
 
-          InfoPair {
-            visible: root.summary.hoursLeft !== null
-            label: strings.t("card.left")
-            value: root.summary.hoursLeft === null ? "" : root.lastingText(root.summary.hoursLeft)
+          Stat {
+            width: parent.width / 3
+            label: strings.t("stat.left")
+            value: root.summary.hoursLeft === null ? "—" : root.lastingText(root.summary.hoursLeft)
+            valueColor: root.summary.hoursLeft !== null && root.summary.hoursLeft < 24 ? root.urgent : (root.summary.hoursLeft === null ? root.dim : root.foreground)
           }
         }
 
@@ -425,13 +429,71 @@ Panel {
           foreground: root.foreground
         }
 
-        // ── Pods ─────────────────────────────────────────────────────────
-        // Nothing at all: one line instead of two empty sections.
-        EmptyLine {
-          visible: root.loaded && !root.showPods && !root.showEndpoints
-          text: strings.t("card.nothing")
+        // ── Spent ────────────────────────────────────────────────────────
+        PanelSectionHeader {
+          visible: root.loaded && root.summary.spentMonth !== null
+          text: strings.t("card.spent")
+          foreground: root.foreground
+          fontFamily: root.fontFamily
         }
 
+        Column {
+          width: parent.width
+          visible: root.loaded && root.summary.spentMonth !== null
+          spacing: Style.spacing.labelGap
+
+          InfoPair {
+            label: strings.t("card.today")
+            value: root.summary.spentToday === null ? "—" : root.money(root.summary.spentToday)
+          }
+
+          InfoPair {
+            label: strings.t("card.month")
+            value: root.summary.spentMonth === null ? "—" : root.money(root.summary.spentMonth)
+          }
+
+          Text {
+            width: parent.width
+            textFormat: Text.PlainText
+            elide: Text.ElideRight
+            text: strings.t("card.breakdown").arg(root.money(root.summary.monthPods || 0)).arg(root.money(root.summary.monthServerless || 0)).arg(root.money(root.summary.monthStorage || 0))
+            color: root.dim
+            font.family: root.fontFamily
+            font.pixelSize: Style.font.caption
+          }
+        }
+
+        // ── Billing while idle ───────────────────────────────────────────
+        PanelSectionHeader {
+          visible: root.summary.idle.length > 0
+          text: strings.t("card.idle")
+          foreground: root.foreground
+          fontFamily: root.fontFamily
+        }
+
+        Column {
+          width: parent.width
+          visible: root.summary.idle.length > 0
+          spacing: Style.space(2)
+
+          Repeater {
+            model: root.summary.idle
+
+            Row_ {
+              required property var modelData
+
+              width: parent ? parent.width : 0
+              rowIndex: -2
+              glyphText: modelData.kind === "volume" ? root.glyphVolume : root.glyphDotOff
+              glyphColor: root.dim
+              title: modelData.name
+              meta: strings.t(modelData.kind === "volume" ? "idle.volume" : "idle.pod")
+              trailing: modelData.perDay === null ? "" : strings.t("perDay").arg(Commons.I18n.formatNumber(modelData.perDay, 2))
+            }
+          }
+        }
+
+        // ── Pods ─────────────────────────────────────────────────────────
         PanelSectionHeader {
           visible: root.showPods
           text: root.pods.length > 0 ? strings.t("card.podsCount").arg(Commons.I18n.formatNumber(root.pods.length)) : strings.t("card.pods")
@@ -505,6 +567,72 @@ Panel {
               meta: modelData.workersMin !== null && modelData.workersMax !== null ? strings.t("card.workers").arg(Commons.I18n.formatNumber(modelData.workersMin)).arg(Commons.I18n.formatNumber(modelData.workersMax)) : ""
               metaColor: root.dim
               trailing: ""
+            }
+          }
+        }
+
+        // ── GPUs now ─────────────────────────────────────────────────────
+        PanelSeparator {
+          visible: root.summary.gpus.length > 0
+          foreground: root.foreground
+        }
+
+        PanelSectionHeader {
+          visible: root.summary.gpus.length > 0
+          text: strings.t("card.gpus")
+          foreground: root.foreground
+          fontFamily: root.fontFamily
+        }
+
+        Column {
+          width: parent.width
+          visible: root.summary.gpus.length > 0
+          spacing: Style.spacing.labelGap
+
+          Repeater {
+            model: root.summary.gpus
+
+            RowLayout {
+              required property var modelData
+
+              width: parent ? parent.width : 0
+              spacing: Style.space(8)
+
+              Text {
+                textFormat: Text.PlainText
+                text: modelData.stock === "none" ? root.glyphDotOff : root.glyphDot
+                color: modelData.stock === "high" || modelData.stock === "medium" ? root.foreground : root.dim
+                font.family: root.fontFamily
+                font.pixelSize: Style.font.caption
+              }
+
+              Text {
+                Layout.fillWidth: true
+                textFormat: Text.PlainText
+                elide: Text.ElideRight
+                text: modelData.memory === null ? modelData.name : strings.t("gpu.name").arg(modelData.name).arg(Commons.I18n.formatNumber(modelData.memory))
+                color: modelData.stock === "none" ? root.dim : root.foreground
+                font.family: root.fontFamily
+                font.pixelSize: Style.font.bodySmall
+              }
+
+              Text {
+                textFormat: Text.PlainText
+                text: strings.t("stock." + modelData.stock)
+                color: root.dim
+                font.family: root.fontFamily
+                font.pixelSize: Style.font.caption
+              }
+
+              Text {
+                Layout.preferredWidth: Style.space(64)
+                horizontalAlignment: Text.AlignRight
+                textFormat: Text.PlainText
+                text: modelData.price === null ? "—" : root.perHour(modelData.price)
+                color: modelData.stock === "none" ? root.dim : root.foreground
+                font.family: root.fontFamily
+                font.pixelSize: Style.font.bodySmall
+              }
             }
           }
         }
@@ -603,6 +731,33 @@ Panel {
     font.family: root.fontFamily
     font.pixelSize: Style.font.body
     horizontalAlignment: Text.AlignHCenter
+  }
+
+  // A headline number over its small label.
+  component Stat: Column {
+    property string label: ""
+    property string value: ""
+    property color valueColor: root.foreground
+
+    spacing: Style.space(2)
+
+    Text {
+      textFormat: Text.PlainText
+      text: parent.value
+      color: parent.valueColor
+      font.family: root.fontFamily
+      font.pixelSize: Style.font.heading
+      font.bold: true
+    }
+
+    Text {
+      textFormat: Text.PlainText
+      text: parent.label
+      color: root.dim
+      font.family: root.fontFamily
+      font.pixelSize: Style.font.caption
+      font.letterSpacing: 1
+    }
   }
 
   // A label and its value on one line, as Dropbox's panel lays them out.
