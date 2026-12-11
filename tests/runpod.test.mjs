@@ -1,0 +1,111 @@
+import assert from "node:assert/strict"
+import { readFileSync } from "node:fs"
+import test from "node:test"
+import vm from "node:vm"
+
+// Runpod.js is a QML JavaScript resource, not a module: run it in a context
+// of its own, as QML does, and read its functions off that context.
+const source = readFileSync(new URL("../Runpod.js", import.meta.url), "utf8").replace(/^\.pragma library$/m, "")
+const r = vm.createContext({ Array, JSON, Math, Number, String, isFinite })
+vm.runInContext(source, r)
+
+// Values made inside the context have its prototypes, so compare plain copies.
+const plain = (value) => JSON.parse(JSON.stringify(value))
+
+test("parseEnvelope reads data, errors, and refuses anything else", () => {
+  assert.deepEqual(plain(r.parseEnvelope('{"data":{"balance":1}}')), { ok: true, data: { balance: 1 } })
+  const error = r.parseEnvelope('{"error":{"code":"NO_KEY","message":"No key"}}')
+  assert.equal(error.ok, false)
+  assert.equal(error.code, "NO_KEY")
+  assert.equal(r.parseEnvelope("").code, "UNREADABLE")
+  assert.equal(r.parseEnvelope("not json").code, "UNREADABLE")
+  assert.equal(r.parseEnvelope("[]").code, "UNREADABLE")
+  assert.equal(r.parseEnvelope('{"data":[]}').code, "UNREADABLE")
+  assert.equal(r.parseEnvelope('{"error":{}}').code, "ERROR")
+})
+
+test("error codes map to sentences, unknown ones to the generic one", () => {
+  assert.equal(r.errorKey("NO_KEY"), "error.noKey")
+  assert.equal(r.errorKey("UNAUTHORIZED"), "error.unauthorized")
+  assert.equal(r.errorKey("NO_CLI"), "error.noCli")
+  assert.equal(r.errorKey("SOMETHING_NEW"), "error.generic")
+})
+
+test("amounts accept numbers and numeric strings only", () => {
+  assert.equal(r.amount(3.5), 3.5)
+  assert.equal(r.amount("0.69"), 0.69)
+  assert.equal(r.amount(null), null)
+  assert.equal(r.amount(""), null)
+  assert.equal(r.amount(true), null)
+  assert.equal(r.amount("abc"), null)
+  assert.equal(r.amount(1e12), null)
+})
+
+test("pod status prefers runtimeStatus and falls back to desiredStatus", () => {
+  assert.equal(r.podStatus({ runtimeStatus: "running" }), "running")
+  assert.equal(r.podStatus({ runtimeStatus: "initializing", desiredStatus: "RUNNING" }), "starting")
+  assert.equal(r.podStatus({ runtimeStatus: "error" }), "error")
+  assert.equal(r.podStatus({ runtimeStatus: "terminated" }), "stopped")
+  assert.equal(r.podStatus({ desiredStatus: "RUNNING" }), "running")
+  assert.equal(r.podStatus({ desiredStatus: "EXITED" }), "stopped")
+  assert.equal(r.podStatus({ runtimeStatus: "unknown", desiredStatus: "RUNNING" }), "unknown")
+  assert.equal(r.podStatus({}), "unknown")
+})
+
+test("summarize sorts pods, counts running and failed, and prices them", () => {
+  const s = r.summarize({
+    balance: 20,
+    spendPerHr: 0.89,
+    pods: [
+      { id: "a", name: "zeta", desiredStatus: "EXITED", costPerHr: 0.2 },
+      { id: "b", name: "alpha", runtimeStatus: "running", adjustedCostPerHr: "0.69", gpu: { displayName: "RTX 4090", count: 2 } },
+      { id: "c", name: "broken", runtimeStatus: "error", machine: { gpuTypeId: "NVIDIA A40" } },
+      { id: "d", runtimeStatus: "initializing", vcpuCount: 4 },
+      "junk",
+    ],
+    endpoints: [{ id: "e1", name: "whisper", workersMin: 0, workersMax: 3 }],
+  }, 5)
+  assert.deepEqual(plain(s.pods.map((p) => [p.name, p.status, p.gpu])), [
+    ["broken", "error", "NVIDIA A40"],
+    ["alpha", "running", "2× RTX 4090"],
+    ["d", "starting", "CPU"],
+    ["zeta", "stopped", ""],
+  ])
+  assert.equal(s.pods[1].costPerHr, 0.69)
+  assert.equal(s.runningPods, 2)
+  assert.equal(s.failedPods, 1)
+  assert.equal(s.alert, true)
+  assert.equal(s.lowBalance, false)
+  assert.equal(s.spending, true)
+  assert.ok(Math.abs(s.hoursLeft - 20 / 0.89) < 1e-9)
+  assert.deepEqual(plain(s.endpoints), [{ id: "e1", name: "whisper", workersMin: 0, workersMax: 3 }])
+})
+
+test("low balance needs a threshold above zero", () => {
+  assert.equal(r.summarize({ balance: 3.64, spendPerHr: 0 }, 5).lowBalance, true)
+  assert.equal(r.summarize({ balance: 3.64, spendPerHr: 0 }, 0).lowBalance, false)
+  assert.equal(r.summarize({ balance: 3.64, spendPerHr: 0 }, 5).hoursLeft, null)
+  assert.equal(r.summarize({ balance: null }, 5).lowBalance, false)
+})
+
+test("lists that failed stay null, so the card can say so", () => {
+  const s = r.summarize({ balance: 1, pods: null, endpoints: "nope" }, 0)
+  assert.equal(s.pods, null)
+  assert.equal(s.endpoints, null)
+  assert.equal(r.summarize(null, 0).balance, null)
+})
+
+test("text from Runpod is flattened and cut, markup is left inert", () => {
+  assert.equal(r.cleanText("a\nb\u0007c"), "a b c")
+  assert.equal(r.cleanText({ toString: () => "x" }), "")
+  assert.equal(r.cleanText("x".repeat(200)).length, 80)
+  // The QML renders names as PlainText; here they must arrive unchanged.
+  const s = r.summarize({ pods: [{ name: '<img src="https://example.invalid/t">', runtimeStatus: "running" }] }, 0)
+  assert.equal(s.pods[0].name, '<img src="https://example.invalid/t">')
+})
+
+test("collections are bounded", () => {
+  const many = Array.from({ length: 500 }, (_, i) => ({ id: "p" + i, name: "p" + i, desiredStatus: "EXITED" }))
+  assert.equal(r.summarize({ pods: many, endpoints: many }, 0).pods.length, 100)
+  assert.equal(r.summarize({ pods: many, endpoints: many }, 0).endpoints.length, 100)
+})

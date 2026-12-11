@@ -1,0 +1,41 @@
+{
+  "schemaVersion": 1,
+  "id": "yamz8.runpod",
+  "name": "Runpod",
+  "version": "0.1.0",
+  "author": "yamz8",
+  "license": "MIT",
+  "description": "Your Runpod account from the Omarchy bar: balance, hourly spend, pods and serverless endpoints, read-only, through Runpod's official runpodctl CLI",
+  "kinds": ["bar-widget"],
+  "entryPoints": { "barWidget": "Runpod.qml" },
+  "barWidget": {
+    "displayName": "Runpod",
+    "description": "Runpod balance, spend, pods and endpoints",
+    "category": "Plugin",
+    "defaultSection": "right",
+    "allowMultiple": false,
+    "defaults": { "refreshMinutes": 5, "lowBalance": 5 },
+    "schema": [
+      {
+        "key": "refreshMinutes",
+        "type": "integer",
+        "label": "Background refresh (minutes, 0 = off)",
+        "min": 0,
+        "max": 120,
+        "step": 1,
+        "defaultValue": 5,
+        "description": "How often the widget asks Runpod for your balance and pods. Off still refreshes whenever you open the card."
+      },
+      {
+        "key": "lowBalance",
+        "type": "integer",
+        "label": "Warn when the balance is below (dollars, 0 = never)",
+        "min": 0,
+        "max": 10000,
+        "step": 1,
+        "defaultValue": 5,
+        "description": "Below this the bar label turns the urgent colour."
+      }
+    ]
+  }
+}

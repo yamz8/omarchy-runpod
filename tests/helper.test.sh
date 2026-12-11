@@ -1,0 +1,84 @@
+#!/bin/bash
+# Tests bin/runpod against a stand-in runpodctl, so nothing here reaches
+# Runpod. The stand-in logs every call and the update-check switch it saw.
+#
+#   bash tests/helper.test.sh
+
+set -uo pipefail
+here=$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)
+work=$(mktemp -d)
+trap 'rm -rf "$work"' EXIT
+mkdir -p "$work/bin" "$work/home"
+
+cat >"$work/bin/runpodctl" <<'FAKE'
+#!/bin/bash
+echo "$* | nocheck=${RUNPOD_NO_UPDATE_CHECK:-}" >>"$FAKE_DIR/calls"
+case "$1" in
+user) name=user ;;
+pod) name=pods ;;
+serverless) name=endpoints ;;
+esac
+[[ -e $FAKE_DIR/$name.err ]] && { cat "$FAKE_DIR/$name.err" >&2; exit 1; }
+cat "$FAKE_DIR/$name"
+FAKE
+chmod +x "$work/bin/runpodctl"
+ln -s "$(command -v jq)" "$work/bin/jq"
+
+export FAKE_DIR=$work HOME=$work/home PATH="$work/bin:/usr/bin:/bin"
+
+failures=0
+check() {
+  if [[ $2 == "$3" ]]; then
+    echo "ok   $1"
+  else
+    echo "FAIL $1: expected [$3], got [$2]"
+    failures=$((failures + 1))
+  fi
+}
+reset() {
+  rm -f "$work"/calls "$work"/*.err
+  printf '%s' '{"clientBalance":12.5,"currentSpendPerHr":0.69,"email":"someone@example.com","id":"user_x","spendLimit":80}' >"$work/user"
+  printf '%s' '[{"id":"p1","name":"train","runtimeStatus":"running","costPerHr":0.69}]' >"$work/pods"
+  printf '%s' '[{"id":"e1","name":"whisper","workersMin":0,"workersMax":3}]' >"$work/endpoints"
+}
+
+reset
+out=$("$here/bin/runpod" summary)
+check "summary succeeds" "$?" 0
+check "balance passes through" "$(jq -c .data.balance <<<"$out")" 12.5
+check "pods pass through" "$(jq -c '.data.pods[0].name' <<<"$out")" '"train"'
+check "endpoints pass through" "$(jq -c '.data.endpoints | length' <<<"$out")" 1
+check "email and id are dropped" "$(grep -c 'someone@example.com\|user_x' <<<"$out")" 0
+check "only read commands run" "$(cut -d'|' -f1 "$work/calls" | tr '\n' ';')" "user -o json ;pod list --all -o json ;serverless list -o json ;"
+check "update check is off" "$(grep -vc 'nocheck=1' "$work/calls")" 0
+
+reset
+printf '%s' '{"error":"api key not found","code":"no_credentials"}' >"$work/user.err"
+out=$("$here/bin/runpod" summary)
+check "missing key exits 11" "$?" 11
+check "missing key code" "$(jq -r .error.code <<<"$out")" NO_KEY
+check "nothing else runs without a key" "$(wc -l <"$work/calls")" 1
+
+reset
+printf '%s' '{"error":"api request failed with status 401","code":"unauthorized","status":401}' >"$work/user.err"
+check "rejected key code" "$("$here/bin/runpod" summary | jq -r .error.code)" UNAUTHORIZED
+
+reset
+printf '%s' '{"error":"boom","code":"server"}' >"$work/pods.err"
+out=$("$here/bin/runpod" summary)
+check "a failed pod list still shows the balance" "$(jq -c '[.data.balance, .data.pods]' <<<"$out")" '[12.5,null]'
+
+reset
+head -c 3000000 /dev/zero | tr '\0' 'x' >"$work/pods"
+out=$("$here/bin/runpod" summary)
+check "an oversized pod list is cut and dropped" "$(jq -c '.data.pods' <<<"$out")" null
+check "the answer stays small" "$(( ${#out} < 4096 ))" 1
+
+reset
+check "unknown command is refused" "$("$here/bin/runpod" start p1 | jq -r .error.code)" USAGE
+check "and runs nothing" "$([[ -e $work/calls ]] && echo ran || echo none)" none
+
+PATH="/usr/bin:/bin" HOME=$work/home
+check "no runpodctl is reported" "$("$here/bin/runpod" summary | jq -r .error.code)" NO_CLI
+
+((failures == 0)) && echo "all passed" || { echo "$failures failed"; exit 1; }

@@ -1,0 +1,172 @@
+// Parsing and arithmetic behind the Runpod plugin. Everything the plugin
+// decides about Runpod's answers lives here, in plain JavaScript, so
+// tests/runpod.test.mjs can check it without a shell running.
+//
+// Every answer comes from bin/runpod, which wraps Runpod's CLI (runpodctl).
+// Its pods and endpoints are passed through as runpodctl sent them, so every
+// field is read defensively: a missing or odd field gives a blank, never an
+// exception.
+
+.pragma library
+
+var MAX_ITEMS = 100
+var MAX_TEXT = 80
+
+// Text from Runpod, made safe to show: strings and numbers only, control
+// characters turned to spaces, and cut to a length a row can hold. The QML
+// renders it as plain text as well.
+function cleanText(value, max) {
+  if (typeof value !== "string" && typeof value !== "number")
+    return ""
+  var limit = max || MAX_TEXT
+  var text = String(value).replace(/[\u0000-\u001f\u007f-\u009f]/g, " ").replace(/\s+/g, " ").trim()
+  return text.length > limit ? text.slice(0, limit - 1) + "…" : text
+}
+
+// A dollar amount, or null. Runpod sends some as strings.
+function amount(value) {
+  if (value === null || value === undefined || value === "" || typeof value === "boolean")
+    return null
+  var n = Number(value)
+  if (!isFinite(n) || Math.abs(n) >= 1e9)
+    return null
+  return n
+}
+
+function parseEnvelope(text) {
+  var parsed
+  try {
+    parsed = JSON.parse(text)
+  } catch (e) {
+    return { ok: false, code: "UNREADABLE", message: "" }
+  }
+  if (parsed === null || typeof parsed !== "object" || Array.isArray(parsed))
+    return { ok: false, code: "UNREADABLE", message: "" }
+  if (parsed.error && typeof parsed.error === "object")
+    return { ok: false, code: cleanText(parsed.error.code, 40) || "ERROR", message: cleanText(parsed.error.message, 200) }
+  if (parsed.data && typeof parsed.data === "object" && !Array.isArray(parsed.data))
+    return { ok: true, data: parsed.data }
+  return { ok: false, code: "UNREADABLE", message: "" }
+}
+
+// The i18n key that explains an error code.
+function errorKey(code) {
+  switch (code) {
+  case "NO_CLI": return "error.noCli"
+  case "NO_JQ": return "error.noJq"
+  case "NO_KEY": return "error.noKey"
+  case "UNAUTHORIZED": return "error.unauthorized"
+  case "TIMEOUT": return "error.timeout"
+  case "OVERSIZED": return "error.oversized"
+  default: return "error.generic"
+  }
+}
+
+// One of running, starting, stopped, error, unknown. runtimeStatus says what
+// the pod is doing; desiredStatus is all an older answer may carry.
+function podStatus(pod) {
+  var runtime = String(pod.runtimeStatus || "").toLowerCase()
+  if (runtime === "running") return "running"
+  if (runtime === "initializing") return "starting"
+  if (runtime === "stopped" || runtime === "terminated") return "stopped"
+  if (runtime === "error") return "error"
+  var desired = String(pod.desiredStatus || "").toUpperCase()
+  if (desired === "RUNNING") return runtime === "" ? "running" : "unknown"
+  if (desired === "EXITED" || desired === "TERMINATED") return "stopped"
+  return "unknown"
+}
+
+var STATUS_ORDER = { error: 0, running: 1, starting: 2, unknown: 3, stopped: 4 }
+
+function gpuLabel(pod) {
+  var gpu = pod.gpu && typeof pod.gpu === "object" ? pod.gpu : {}
+  var machine = pod.machine && typeof pod.machine === "object" ? pod.machine : {}
+  var name = cleanText(gpu.displayName || machine.gpuDisplayName || gpu.id || machine.gpuTypeId || pod.gpuTypeId, 40)
+  var count = Number(gpu.count !== undefined ? gpu.count : pod.gpuCount)
+  if (name === "")
+    return Number(pod.vcpuCount) > 0 ? "CPU" : ""
+  return isFinite(count) && count > 1 && count < 1000 ? count + "× " + name : name
+}
+
+function normalizePods(list) {
+  if (!Array.isArray(list))
+    return null
+  var pods = []
+  for (var i = 0; i < list.length && pods.length < MAX_ITEMS; i++) {
+    var p = list[i]
+    if (!p || typeof p !== "object")
+      continue
+    var cost = amount(p.adjustedCostPerHr !== undefined && p.adjustedCostPerHr !== null ? p.adjustedCostPerHr : p.costPerHr)
+    pods.push({
+      id: cleanText(p.id, 40),
+      name: cleanText(p.name) || cleanText(p.id, 40),
+      status: podStatus(p),
+      gpu: gpuLabel(p),
+      costPerHr: cost !== null && cost >= 0 ? cost : null
+    })
+  }
+  pods.sort(function (a, b) {
+    var d = STATUS_ORDER[a.status] - STATUS_ORDER[b.status]
+    return d !== 0 ? d : (a.name < b.name ? -1 : a.name > b.name ? 1 : 0)
+  })
+  return pods
+}
+
+function normalizeEndpoints(list) {
+  if (!Array.isArray(list))
+    return null
+  var endpoints = []
+  for (var i = 0; i < list.length && endpoints.length < MAX_ITEMS; i++) {
+    var e = list[i]
+    if (!e || typeof e !== "object")
+      continue
+    var min = Number(e.workersMin), max = Number(e.workersMax)
+    endpoints.push({
+      id: cleanText(e.id, 40),
+      name: cleanText(e.name) || cleanText(e.id, 40),
+      workersMin: isFinite(min) && min >= 0 && min < 10000 ? Math.round(min) : null,
+      workersMax: isFinite(max) && max >= 0 && max < 10000 ? Math.round(max) : null
+    })
+  }
+  endpoints.sort(function (a, b) { return a.name < b.name ? -1 : a.name > b.name ? 1 : 0 })
+  return endpoints
+}
+
+// Hours the balance lasts at the current spend, or null when nothing is
+// being spent.
+function hoursLeft(balance, spendPerHr) {
+  if (balance === null || spendPerHr === null || spendPerHr <= 0)
+    return null
+  return Math.max(0, balance / spendPerHr)
+}
+
+// Everything the bar and the card show, from bin/runpod's data.
+function summarize(data, lowBalance) {
+  var d = data && typeof data === "object" ? data : {}
+  var balance = amount(d.balance)
+  var spend = amount(d.spendPerHr)
+  if (spend !== null && spend < 0)
+    spend = null
+  var pods = normalizePods(d.pods)
+  var endpoints = normalizeEndpoints(d.endpoints)
+  var running = 0, failed = 0
+  if (pods)
+    for (var i = 0; i < pods.length; i++) {
+      if (pods[i].status === "running" || pods[i].status === "starting") running++
+      if (pods[i].status === "error") failed++
+    }
+  var threshold = Number(lowBalance)
+  var low = balance !== null && isFinite(threshold) && threshold > 0 && balance < threshold
+  return {
+    balance: balance,
+    spendPerHr: spend,
+    spending: spend !== null && spend > 0,
+    hoursLeft: hoursLeft(balance, spend),
+    pods: pods,
+    endpoints: endpoints,
+    runningPods: running,
+    failedPods: failed,
+    lowBalance: low,
+    alert: low || failed > 0
+  }
+}

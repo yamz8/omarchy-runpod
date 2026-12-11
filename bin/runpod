@@ -1,0 +1,90 @@
+#!/bin/bash
+# The only way the Runpod plugin talks to Runpod. It runs three read-only
+# commands of Runpod's official CLI (runpodctl) and answers with one JSON
+# object on stdout:
+#
+#   runpod summary   balance, spend per hour, pods and serverless endpoints
+#
+# Success is {"data":{...}}. Failures the plugin must explain are
+# {"error":{"code":...,"message":...}}.
+#
+# runpodctl reads its API key from RUNPOD_API_KEY or ~/.runpod/config.toml
+# (written by `runpodctl doctor`). Nothing here ever writes, starts or stops
+# anything, and the account's email and id are dropped before the shell sees
+# the answer.
+
+set -uo pipefail
+
+# A few pods and endpoints are a few kilobytes; 1 MiB per command bounds what
+# the shell holds. The plugin refuses anything that reaches its own limit.
+MAX_BYTES=1048576
+
+# runpodctl otherwise asks GitHub for a newer release on its own; a bar widget
+# refreshing every few minutes must not do that.
+export RUNPOD_NO_UPDATE_CHECK=1
+
+fail() {
+  # Codes and messages are fixed strings from this script, never input, so
+  # they need no JSON escaping.
+  printf '{"error":{"code":"%s","message":"%s"}}\n' "$1" "$2"
+  exit "$3"
+}
+
+ctl=$(command -v runpodctl 2>/dev/null || true)
+if [[ -z $ctl && -x $HOME/.local/bin/runpodctl ]]; then
+  ctl=$HOME/.local/bin/runpodctl
+fi
+[[ -n $ctl ]] || fail NO_CLI "runpodctl is not installed" 10
+command -v jq >/dev/null 2>&1 || fail NO_JQ "jq is not installed" 10
+
+tmp=$(mktemp -d) || fail ERROR "Could not make a temporary directory" 1
+trap 'rm -rf "$tmp"' EXIT
+
+# run <name> <runpodctl args...>: stdout to $tmp/<name>, capped; stderr kept
+# (capped too) for the error code runpodctl reports there.
+run() {
+  local name=$1
+  shift
+  timeout 30 "$ctl" "$@" -o json </dev/null 2>"$tmp/$name.err" | head -c "$MAX_BYTES" >"$tmp/$name"
+  return "${PIPESTATUS[0]}"
+}
+
+# Turn a failed command into this script's error codes.
+explain() {
+  local name=$1 rc=$2 code
+  ((rc == 124)) && fail TIMEOUT "Runpod did not answer in time" 12
+  code=$(head -c 65536 "$tmp/$name.err" | jq -r 'select(type == "object") | .code // empty' 2>/dev/null | head -n 1)
+  case "$code" in
+  no_credentials) fail NO_KEY "No Runpod API key is set up" 11 ;;
+  unauthorized) fail UNAUTHORIZED "Runpod rejected the API key" 11 ;;
+  *) fail ERROR "runpodctl failed" 13 ;;
+  esac
+}
+
+case "${1:-}" in
+summary)
+  run user user
+  rc=$?
+  ((rc == 0)) || explain user "$rc"
+  # Pods and endpoints are best-effort: a failure there still shows the
+  # balance, and the card says that list could not be read.
+  run pods pod list --all || printf 'null' >"$tmp/pods"
+  run endpoints serverless list || printf 'null' >"$tmp/endpoints"
+  jq -cn \
+    --slurpfile user "$tmp/user" \
+    --slurpfile pods "$tmp/pods" \
+    --slurpfile endpoints "$tmp/endpoints" '
+    def list($x): if ($x | type) == "array" then $x[0:200] else null end;
+    ($user[0] // {}) as $u
+    | {data: {
+        balance: ($u.clientBalance // null),
+        spendPerHr: ($u.currentSpendPerHr // null),
+        spendLimit: ($u.spendLimit // null),
+        pods: list($pods[0]),
+        endpoints: list($endpoints[0])
+      }}' 2>/dev/null || fail UNREADABLE "Could not read runpodctl's answer" 14
+  ;;
+*)
+  fail USAGE "Usage: runpod summary" 2
+  ;;
+esac

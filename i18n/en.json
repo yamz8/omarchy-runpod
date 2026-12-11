@@ -1,0 +1,44 @@
+{
+  "money": "$%1",
+  "perHour": "$%1/hr",
+
+  "tooltip.loading": "Runpod · loading…",
+  "tooltip.idle": "Runpod · balance $%1",
+  "tooltip.running": { "one": "Runpod · %1 pod running · $%2/hr", "other": "Runpod · %1 pods running · $%2/hr" },
+  "tooltip.low": "Runpod · balance $%1 is below $%2",
+  "tooltip.failed": { "one": "Runpod · %1 pod in an error state", "other": "Runpod · %1 pods in an error state" },
+  "tooltip.error": "Runpod · %1",
+
+  "card.title": "Runpod",
+  "card.updated": "Updated %1",
+  "card.loading": "Loading…",
+  "card.balance": "Balance",
+  "card.spend": "Spending",
+  "card.left": "Lasts about",
+  "card.hours": { "one": "%1 hour", "other": "%1 hours" },
+  "card.days": { "one": "%1 day", "other": "%1 days" },
+  "card.low": "Balance is below $%1",
+  "card.pods": "Pods",
+  "card.noPods": "No pods",
+  "card.endpoints": "Serverless",
+  "card.noEndpoints": "No endpoints",
+  "card.listFailed": "Could not load this list",
+  "card.workers": "Workers %1–%2",
+
+  "status.running": "Running",
+  "status.starting": "Starting",
+  "status.stopped": "Stopped",
+  "status.error": "Error",
+  "status.unknown": "Unknown",
+
+  "button.refresh": "Refresh",
+  "button.console": "Open console",
+
+  "error.noCli": "runpodctl is not installed",
+  "error.noJq": "jq is not installed",
+  "error.noKey": "No API key. Run runpodctl doctor in a terminal.",
+  "error.unauthorized": "Runpod rejected the API key. It may have expired.",
+  "error.timeout": "Runpod did not answer in time",
+  "error.oversized": "Runpod's answer was too large",
+  "error.generic": "Could not read your Runpod account"
+}
