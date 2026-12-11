@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.2.3 — 2026-12-11
+
+- The bar and the panel header show Runpod's own mark, drawn as one shape at
+  the bar's icon size and tinted by the theme, as the GoDaddy plugin does.
+  The Nerd Font expansion-card glyph it replaces was wide and flat, about
+  half the height of the icons beside it.
+
 ## 0.2.2 — 2026-12-11
 
 - Long lists no longer spill past the panel: the content scrolls as one

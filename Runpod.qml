@@ -41,13 +41,10 @@ Panel {
   readonly property string fontFamily: bar ? bar.fontFamily : Style.font.family
 
   // Material Design glyphs from the Nerd Font, as the built-in panels use.
-  // md-expansion_card_variant: a GPU card.
-  readonly property string glyph: "\u{F0FB2}"
   readonly property string glyphRefresh: "\u{F0450}"
   readonly property string glyphOpen: "\u{F03CC}"
   readonly property string glyphDot: "\u{F0765}"
   readonly property string glyphDotOff: "\u{F0766}"
-  readonly property string glyphPod: "\u{F0FB2}"
   readonly property string glyphEndpoint: "\u{F0163}"
   readonly property string glyphWarning: "\u{F0026}"
 
@@ -259,10 +256,19 @@ Panel {
 
     anchors.fill: parent
     bar: root.bar
-    text: root.glyph
     labelText: root.shownLabel
     active: root.loaded && root.summary.alert
     tooltipText: root.tooltip
+    // Runpod's mark at the bar's icon size, as GoDaddy draws its own.
+    iconComponent: Component {
+      Item {
+        RunpodMark {
+          anchors.centerIn: parent
+          size: Style.bar.iconCanvas
+          color: barButton.active ? root.urgent : root.barForeground
+        }
+      }
+    }
     onPressed: function (mouseButton) {
       if (mouseButton === Qt.RightButton)
         root.refresh();
@@ -320,12 +326,15 @@ Panel {
           foreground: root.foreground
           fontFamily: root.fontFamily
           iconComponent: Component {
-            Text {
-              textFormat: Text.PlainText
-              text: root.glyph
-              color: root.foreground
-              font.family: root.fontFamily
-              font.pixelSize: Style.font.display
+            Item {
+              implicitWidth: Style.font.display
+              implicitHeight: Style.font.display
+
+              RunpodMark {
+                anchors.centerIn: parent
+                size: Math.round(Style.font.display * 0.9)
+                color: root.foreground
+              }
             }
           }
 
