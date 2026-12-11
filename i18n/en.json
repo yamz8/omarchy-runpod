@@ -64,5 +64,6 @@
   "stock.none": "Sold out",
   "part.pods": "Pods %1",
   "part.serverless": "Serverless %1",
-  "part.storage": "Storage %1"
+  "part.storage": "Storage %1",
+  "card.nothing": "No pods or serverless endpoints"
 }

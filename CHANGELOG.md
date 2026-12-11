@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.3.1 — 2026-12-12
+
+- While the account loads, the headline numbers show as dim dashes, so the
+  card opens at its final shape instead of growing into it.
+- No stray or doubled rules when billing or GPU prices fail to load, and a
+  card with nothing else to show says "No pods or serverless endpoints".
+- README screenshot (made-up account numbers, live GPU prices). Checked in
+  a dark and a light theme, and in the loading, out-of-date, not-connected,
+  part-failed and long-list states.
+
 ## 0.3.0 — 2026-12-12
 
 - The panel leads with three headline numbers: balance, burn rate and how

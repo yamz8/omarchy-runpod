@@ -63,6 +63,10 @@ Panel {
   readonly property bool showEndpoints: root.endpoints.length > 0 || root.endpointsFailed
   // GPU prices help in choosing what to start, so they show while nothing
   // runs; with pods up the panel is about those instead.
+  readonly property bool showSpent: root.loaded && root.summary.spentMonth !== null
+  // Nothing below the headline numbers at all: say so in one line, rather
+  // than end the card on a rule.
+  readonly property bool showNothing: root.loaded && !root.showSpent && !root.showPods && !root.showEndpoints && !root.showGpus
   readonly property bool showGpus: root.loaded && root.summary.gpus.length > 0 && root.summary.runningPods === 0
 
   // The keyboard cursor over the rows, pods first: -1 until an arrow key or
@@ -414,21 +418,23 @@ Panel {
         }
 
         // ── Headline numbers ─────────────────────────────────────────────
+        // Shown from the first open, as dim dashes until the account loads,
+        // so the card has its shape at once instead of growing into it.
         Row {
           width: parent.width
-          visible: root.loaded
+          visible: root.loaded || root.errorCode === ""
 
           Stat {
             width: parent.width / 3
             label: strings.t("stat.balance")
             value: root.summary.balance === null ? "—" : root.money(root.summary.balance)
-            valueColor: root.summary.lowBalance ? root.urgent : root.foreground
+            valueColor: !root.loaded ? root.dim : root.summary.lowBalance ? root.urgent : root.foreground
           }
 
           Stat {
             width: parent.width / 3
             label: strings.t("stat.burn")
-            value: root.summary.spending ? root.perHour(root.summary.spendPerHr) : strings.t("stat.idle")
+            value: !root.loaded ? "—" : root.summary.spending ? root.perHour(root.summary.spendPerHr) : strings.t("stat.idle")
             valueColor: root.summary.spending ? root.foreground : root.dim
           }
 
@@ -447,7 +453,7 @@ Panel {
 
         // ── Spent ────────────────────────────────────────────────────────
         PanelSectionHeader {
-          visible: root.loaded && root.summary.spentMonth !== null
+          visible: root.showSpent
           text: strings.t("card.spent")
           foreground: root.foreground
           fontFamily: root.fontFamily
@@ -455,7 +461,7 @@ Panel {
 
         Column {
           width: parent.width
-          visible: root.loaded && root.summary.spentMonth !== null
+          visible: root.showSpent
           spacing: Style.spacing.labelGap
 
           InfoPair {
@@ -478,6 +484,11 @@ Panel {
             font.family: root.fontFamily
             font.pixelSize: Style.font.caption
           }
+        }
+
+        EmptyLine {
+          visible: root.showNothing
+          text: strings.t("card.nothing")
         }
 
         // ── Pods ─────────────────────────────────────────────────────────
@@ -560,7 +571,7 @@ Panel {
 
         // ── GPUs now ─────────────────────────────────────────────────────
         PanelSeparator {
-          visible: root.showGpus
+          visible: root.showGpus && (root.showSpent || root.showPods || root.showEndpoints)
           foreground: root.foreground
         }
 

@@ -1,5 +1,7 @@
 # Runpod for Omarchy
 
+![The Runpod panel: idle with GPU prices, and with two pods running](docs/panel.png)
+
 Your [Runpod](https://www.runpod.io) account from the Omarchy bar.
 
 - **On the bar:** the Runpod icon. While pods run it carries the hourly
