@@ -2,12 +2,16 @@
 
 Your [Runpod](https://www.runpod.io) account from the Omarchy bar.
 
-- **On the bar:** your balance, or what you are spending per hour while pods
-  run. It turns the urgent colour when the balance drops below a threshold
-  (default $5) or a pod is in an error state.
-- **Click:** a card with your balance, hourly spend, how long the balance lasts
-  at that spend, every pod (status, GPU, price per hour) and your serverless
-  endpoints. **Right-click** refreshes.
+- **On the bar:** the Runpod icon. While pods run it carries the hourly
+  spend (`$1.38/hr`), and it turns the urgent colour when the balance drops
+  below a threshold (default $5) or a pod is in an error state.
+- **Click:** a panel built like Omarchy's own, the same size as the
+  built-in ones: your balance, hourly spend and how long the balance lasts,
+  then every pod (status, GPU, price per hour) and your serverless endpoints.
+  A row opens it in Runpod's console. **Right-click** refreshes.
+- **Keys** while it is open: arrows or `j`/`k` move, `Enter` opens the row,
+  `r` refreshes, `o` opens the console, `Esc` closes, `Tab` moves to the next
+  panel. `omarchy-shell yamz8.runpod toggle` opens it from a keybinding.
 
 It is **read-only**. It never starts, stops or creates anything. Every call
 goes through `bin/runpod`, which runs three read commands of Runpod's official
@@ -34,7 +38,7 @@ omarchy bar put yamz8.runpod --section right
 | Setting | Default | |
 | --- | --- | --- |
 | `refreshMinutes` | 5 | Background refresh; 0 turns it off. Opening the card always refreshes. |
-| `lowBalance` | 5 | Dollars; below this the label turns urgent. 0 never warns. |
+| `lowBalance` | 5 | Dollars; below this the icon turns urgent. 0 never warns. |
 
 ## Privacy and network
 

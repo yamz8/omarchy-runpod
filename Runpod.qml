@@ -1,53 +1,69 @@
 import QtQuick
+import QtQuick.Controls
+import QtQuick.Layouts
 import Quickshell.Io
 import qs.Commons
 import qs.Commons as Commons
 import qs.Ui
 import "Runpod.js" as Runpod
 
-// A Runpod account from the Omarchy bar: the balance, or the hourly spend
-// while pods run, in the urgent colour when the balance is low or a pod has
-// failed. A click opens a card with the pods and serverless endpoints.
+// A Runpod account from the Omarchy bar. The icon alone sits on the bar; while
+// pods run it carries the hourly spend, and it turns the urgent colour when
+// the balance is low or a pod has failed. The panel, built like Omarchy's own
+// (hero, rule, sections of rows), shows the balance, pods and serverless
+// endpoints.
 // It only ever reads: every call goes through bin/runpod, which runs three
 // read-only runpodctl commands.
-BarWidget {
+Panel {
   id: root
 
   moduleName: "yamz8.runpod"
-  implicitWidth: button.implicitWidth
-  implicitHeight: button.implicitHeight
+  ipcTarget: "yamz8.runpod"
+
+  implicitWidth: barButton.implicitWidth
+  implicitHeight: barButton.implicitHeight
 
   readonly property string helperPath: decodeURIComponent(String(Qt.resolvedUrl("bin/runpod")).replace(/^file:\/\//, ""))
   // bin/runpod caps each runpodctl answer at 1 MiB; anything this long was cut.
   readonly property int maxBytes: 4 * 1024 * 1024
   readonly property string consoleUrl: "https://www.runpod.io/console/pods"
+  readonly property string serverlessUrl: "https://www.runpod.io/console/serverless"
+  readonly property string billingUrl: "https://www.runpod.io/console/user/billing"
 
   readonly property int refreshMinutes: Math.max(0, Math.min(120, Math.round(Number(setting("refreshMinutes", 5)) || 0)))
   readonly property int lowBalance: Math.max(0, Math.min(10000, Math.round(Number(setting("lowBalance", 5)) || 0)))
 
+  readonly property color foreground: bar ? bar.foreground : Commons.Color.foreground
+  readonly property color urgent: bar ? bar.urgent : Commons.Color.urgent
+  // Secondary text: part of the way from the text colour to the panel's
+  // background, so it stays lighter than the values on light themes too.
+  readonly property color dim: Util.mix(root.foreground, Commons.Color.popups.background, 0.42)
+  readonly property string fontFamily: bar ? bar.fontFamily : Style.font.family
+
+  // Material Design glyphs from the Nerd Font, as the built-in panels use.
   // md-expansion_card_variant: a GPU card.
   readonly property string glyph: "\u{F0FB2}"
   readonly property string glyphRefresh: "\u{F0450}"
   readonly property string glyphOpen: "\u{F03CC}"
   readonly property string glyphDot: "\u{F0765}"
+  readonly property string glyphDotOff: "\u{F0766}"
+  readonly property string glyphPod: "\u{F0FB2}"
+  readonly property string glyphEndpoint: "\u{F0163}"
+  readonly property string glyphWarning: "\u{F0026}"
 
   property var account: null
   property string errorCode: ""
   property real loadedAt: 0
-  property bool popupOpen: false
   readonly property var summary: Runpod.summarize(root.account, root.lowBalance)
   readonly property bool loaded: root.account !== null
+  readonly property var pods: root.loaded && root.summary.pods ? root.summary.pods : []
+  readonly property var endpoints: root.loaded && root.summary.endpoints ? root.summary.endpoints : []
+  readonly property bool busy: request.running
 
-  readonly property color cardText: Commons.Color.popups.text
-  // Secondary text: part of the way from the text colour to the card's
-  // background, so it stays lighter than the values on light themes too.
-  readonly property color cardDim: Util.mix(root.cardText, Commons.Color.popups.background, 0.42)
-  readonly property color urgent: root.bar ? root.bar.urgent : Commons.Color.urgent
-  readonly property string fontFamily: root.bar ? root.bar.fontFamily : Style.font.family
-
-  function close() {
-    root.popupOpen = false
-  }
+  // The keyboard cursor over the rows, pods first: -1 until an arrow key or
+  // the mouse picks one.
+  property int cursor: -1
+  readonly property int rowCount: root.pods.length + root.endpoints.length
 
   function money(value) {
     return strings.t("money").arg(Commons.I18n.formatNumber(value, 2))
@@ -57,15 +73,23 @@ BarWidget {
     return strings.t("perHour").arg(Commons.I18n.formatNumber(value, 2))
   }
 
+  function timeLabel(ms) {
+    return new Date(ms).toLocaleTimeString(Qt.locale(Commons.I18n.formatLocale), Locale.ShortFormat)
+  }
+
   function refresh() {
     if (!request.running)
       request.running = true
   }
 
+  function openUrl(url) {
+    root.close()
+    if (root.bar)
+      root.bar.run("omarchy-launch-browser " + url)
+  }
+
   function settle(text) {
-    var envelope = text.length >= root.maxBytes
-      ? { ok: false, code: "OVERSIZED" }
-      : Runpod.parseEnvelope(text)
+    var envelope = text.length >= root.maxBytes ? { ok: false, code: "OVERSIZED" } : Runpod.parseEnvelope(text)
     if (envelope.ok) {
       root.account = envelope.data
       root.errorCode = ""
@@ -73,15 +97,56 @@ BarWidget {
     } else {
       root.errorCode = envelope.code
     }
+    if (root.cursor >= root.rowCount)
+      root.cursor = root.rowCount - 1
   }
 
-  readonly property string label: {
-    if (!root.loaded || root.summary.balance === null)
-      return root.glyph
-    if (root.summary.spending)
-      return root.glyph + "  " + root.perHour(root.summary.spendPerHr)
-    return root.glyph + "  " + root.money(root.summary.balance)
+  function activate(index) {
+    if (index < 0)
+      return
+    root.openUrl(index < root.pods.length ? root.consoleUrl : root.serverlessUrl)
   }
+
+  function handleKey(event) {
+    if (event.key === Qt.Key_Escape) {
+      root.close()
+      return true
+    }
+    if (event.key === Qt.Key_Down || event.key === Qt.Key_J) {
+      if (root.rowCount > 0)
+        root.cursor = Math.min(root.rowCount - 1, root.cursor + 1)
+      return true
+    }
+    if (event.key === Qt.Key_Up || event.key === Qt.Key_K) {
+      if (root.rowCount > 0)
+        root.cursor = Math.max(0, root.cursor - 1)
+      return true
+    }
+    if (event.key === Qt.Key_Return || event.key === Qt.Key_Enter) {
+      root.activate(root.cursor)
+      return true
+    }
+    if (event.key === Qt.Key_Tab || event.key === Qt.Key_Backtab) {
+      root.switchPanel(event.key === Qt.Key_Backtab ? -1 : 1)
+      return true
+    }
+    if (event.key === Qt.Key_R) {
+      root.refresh()
+      return true
+    }
+    if (event.key === Qt.Key_O) {
+      root.openUrl(root.consoleUrl)
+      return true
+    }
+    return false
+  }
+
+  readonly property string barLabel: root.loaded && root.summary.spending ? root.perHour(root.summary.spendPerHr) : ""
+  // What the bar shows. It holds still while the panel is open: a label that
+  // changes width moves the panel's anchor, and the panel closes when it does.
+  property string shownLabel: ""
+  onBarLabelChanged: if (!root.opened)
+    root.shownLabel = root.barLabel
 
   readonly property string tooltip: {
     if (root.errorCode !== "" && !root.loaded)
@@ -97,6 +162,16 @@ BarWidget {
     return strings.t("tooltip.idle").arg(Commons.I18n.formatNumber(root.summary.balance, 2))
   }
 
+  readonly property string heroMeta: {
+    if (root.errorCode !== "" && !root.loaded)
+      return strings.t(Runpod.errorKey(root.errorCode))
+    if (!root.loaded)
+      return strings.t("hero.loading")
+    if (root.summary.runningPods > 0)
+      return strings.tn("hero.running", root.summary.runningPods).arg(Commons.I18n.formatNumber(root.summary.runningPods)).arg(root.timeLabel(root.loadedAt))
+    return strings.t("hero.updated").arg(root.timeLabel(root.loadedAt))
+  }
+
   function lastingText(hours) {
     if (hours >= 48)
       return strings.tn("card.days", Math.floor(hours / 24)).arg(Commons.I18n.formatNumber(Math.floor(hours / 24)))
@@ -105,22 +180,32 @@ BarWidget {
   }
 
   function statusColor(status) {
-    if (status === "running")
-      return Commons.Color.accent
+    // Filled and bright while it runs, red when it failed, hollow and dim
+    // otherwise. Themes have no green to lean on, and their accent can sit
+    // close to the urgent colour.
+    if (status === "running" || status === "starting")
+      return root.foreground
     if (status === "error")
       return root.urgent
-    return root.cardDim
+    return root.dim
   }
 
-  onPopupOpenChanged: if (root.popupOpen) root.refresh()
+  onOpenedChanged: {
+    root.cursor = -1
+    if (!root.opened)
+      root.shownLabel = root.barLabel
+    if (root.opened)
+      root.refresh()
+  }
   Component.onCompleted: root.refresh()
 
   Translations {
     id: strings
+
     directory: Qt.resolvedUrl("i18n")
   }
 
-  // Background refresh, every refreshMinutes; 0 turns it off, and the card
+  // Background refresh, every refreshMinutes; 0 turns it off, and the panel
   // still refreshes whenever it opens.
   Timer {
     interval: Math.max(1, root.refreshMinutes) * 60000
@@ -142,329 +227,409 @@ BarWidget {
     }
   }
 
-  WidgetButton {
-    id: button
+  BarIconButton {
+    id: barButton
 
     anchors.fill: parent
     bar: root.bar
-    text: root.label
+    text: root.glyph
+    labelText: root.shownLabel
     active: root.loaded && root.summary.alert
     tooltipText: root.tooltip
     onPressed: function (mouseButton) {
       if (mouseButton === Qt.RightButton)
         root.refresh()
       else
-        root.popupOpen = !root.popupOpen
+        root.toggle()
     }
   }
 
-  PopupCard {
-    id: popup
+  KeyboardPanel {
+    id: popout
 
-    anchorItem: root
-    bar: root.bar
+    anchorItem: barButton
     owner: root
-    open: root.popupOpen
-    contentWidth: popup.fittedContentWidth(Style.space(320))
-    contentHeight: popup.fittedContentHeight(column.implicitHeight)
+    bar: root.bar
+    open: root.opened
+    focusTarget: pageKeys
+    contentWidth: popout.fittedContentWidth(Style.space(380))
+    contentHeight: popout.fittedContentHeight(content.implicitHeight, Style.space(560))
+
+    Item {
+      id: pageKeys
+
+      Keys.priority: Keys.BeforeItem
+      Keys.onPressed: function (event) {
+        if (root.handleKey(event))
+          event.accepted = true
+      }
+    }
 
     Column {
-      id: column
+      id: content
 
       width: parent.width
-      spacing: Style.space(8)
+      spacing: Style.space(12)
 
-      // Title, and when the numbers were read.
-      Item {
+      // ── Header ───────────────────────────────────────────────────────
+      PanelHero {
         width: parent.width
-        height: titleText.implicitHeight
+        title: strings.t("hero.title")
+        meta: root.heroMeta
+        foreground: root.foreground
+        fontFamily: root.fontFamily
+        iconComponent: Component {
+          Text {
+            textFormat: Text.PlainText
+            text: root.glyph
+            color: root.foreground
+            font.family: root.fontFamily
+            font.pixelSize: Style.font.display
+          }
+        }
 
-        Text {
-          id: titleText
+        trailingControl: Component {
+          Row {
+            spacing: Style.space(6)
+
+            HeroButton {
+              glyph: root.glyphRefresh
+              tooltip: strings.t("button.refresh")
+              fontFamily: root.fontFamily
+              opacity: root.busy ? 0.45 : 1
+              onClicked: root.refresh()
+            }
+
+            HeroButton {
+              glyph: root.glyphOpen
+              tooltip: strings.t("button.console")
+              fontFamily: root.fontFamily
+              onClicked: root.openUrl(root.consoleUrl)
+            }
+          }
+        }
+      }
+
+      PanelSeparator {
+        foreground: root.foreground
+      }
+
+      // ── Can't read the account ───────────────────────────────────────
+      CursorSurface {
+        width: parent.width
+        visible: root.errorCode !== "" && !root.loaded
+        bordered: true
+        foreground: root.foreground
+        implicitHeight: errorRow.implicitHeight + Style.space(28)
+
+        RowLayout {
+          id: errorRow
 
           anchors.left: parent.left
-          textFormat: Text.PlainText
-          text: strings.t("card.title")
-          color: root.cardText
-          font.family: root.fontFamily
-          font.pixelSize: Style.font.subtitle
-          font.bold: true
+          anchors.right: parent.right
+          anchors.verticalCenter: parent.verticalCenter
+          anchors.margins: Style.space(14)
+          spacing: Style.space(10)
+
+          Text {
+            Layout.alignment: Qt.AlignTop
+            textFormat: Text.PlainText
+            text: root.glyphWarning
+            color: root.urgent
+            font.family: root.fontFamily
+            font.pixelSize: Style.font.icon
+          }
+
+          Text {
+            Layout.fillWidth: true
+            textFormat: Text.PlainText
+            wrapMode: Text.Wrap
+            text: strings.t(Runpod.errorKey(root.errorCode))
+            color: root.foreground
+            font.family: root.fontFamily
+            font.pixelSize: Style.font.body
+          }
+        }
+      }
+
+      // ── Account ──────────────────────────────────────────────────────
+      Column {
+        width: parent.width
+        visible: root.loaded
+        spacing: Style.spacing.labelGap
+
+        InfoPair {
+          label: strings.t("card.balance")
+          value: root.summary.balance === null ? "—" : root.money(root.summary.balance)
+          valueColor: root.summary.lowBalance ? root.urgent : root.foreground
+        }
+
+        InfoPair {
+          label: strings.t("card.spend")
+          value: root.summary.spendPerHr === null ? "—" : root.perHour(root.summary.spendPerHr)
+        }
+
+        InfoPair {
+          visible: root.summary.hoursLeft !== null
+          label: strings.t("card.left")
+          value: root.summary.hoursLeft === null ? "" : root.lastingText(root.summary.hoursLeft)
         }
 
         Text {
-          anchors.right: parent.right
-          anchors.baseline: titleText.baseline
+          width: parent.width
+          visible: root.summary.lowBalance
+          topPadding: Style.space(2)
           textFormat: Text.PlainText
-          text: request.running ? strings.t("card.loading")
-            : root.loadedAt > 0 ? strings.t("card.updated").arg(new Date(root.loadedAt).toLocaleTimeString(Qt.locale(Commons.I18n.formatLocale), Locale.ShortFormat))
-            : ""
-          color: root.cardDim
+          wrapMode: Text.Wrap
+          text: strings.t("card.low").arg(Commons.I18n.formatNumber(root.lowBalance))
+          color: root.urgent
+          font.family: root.fontFamily
+          font.pixelSize: Style.font.bodySmall
+        }
+      }
+
+      PanelSeparator {
+        visible: root.loaded
+        foreground: root.foreground
+      }
+
+      // ── Pods ─────────────────────────────────────────────────────────
+      SectionHeading {
+        visible: root.loaded
+        text: strings.t("card.pods")
+        count: root.pods.length
+      }
+
+      EmptyLine {
+        visible: root.loaded && root.pods.length === 0
+        text: root.summary.pods ? strings.t("card.noPods") : strings.t("card.listFailed")
+      }
+
+      ListView {
+        id: podList
+
+        width: parent.width
+        height: visible ? Math.min(contentHeight, Style.space(216)) : 0
+        visible: root.pods.length > 0
+        clip: true
+        spacing: Style.space(2)
+        model: root.pods
+        boundsBehavior: Flickable.StopAtBounds
+        interactive: contentHeight > height
+        currentIndex: root.cursor < root.pods.length ? root.cursor : -1
+        ScrollBar.vertical: ScrollBar {
+          policy: ScrollBar.AsNeeded
+        }
+
+        delegate: Row_ {
+          required property var modelData
+          required property int index
+
+          width: ListView.view.width
+          rowIndex: index
+          glyphText: modelData.status === "stopped" || modelData.status === "unknown" ? root.glyphDotOff : root.glyphDot
+          glyphColor: root.statusColor(modelData.status)
+          title: modelData.name
+          meta: strings.t("status." + modelData.status) + (modelData.gpu !== "" ? " · " + modelData.gpu : "")
+          metaColor: modelData.status === "error" ? root.urgent : root.dim
+          trailing: (modelData.status === "running" || modelData.status === "starting") && modelData.costPerHr !== null ? root.perHour(modelData.costPerHr) : ""
+        }
+      }
+
+      // ── Serverless ───────────────────────────────────────────────────
+      SectionHeading {
+        visible: root.loaded
+        text: strings.t("card.endpoints")
+        count: root.endpoints.length
+      }
+
+      EmptyLine {
+        visible: root.loaded && root.endpoints.length === 0
+        text: root.summary.endpoints ? strings.t("card.noEndpoints") : strings.t("card.listFailed")
+      }
+
+      ListView {
+        id: endpointList
+
+        width: parent.width
+        height: visible ? Math.min(contentHeight, Style.space(160)) : 0
+        visible: root.endpoints.length > 0
+        clip: true
+        spacing: Style.space(2)
+        model: root.endpoints
+        boundsBehavior: Flickable.StopAtBounds
+        interactive: contentHeight > height
+        currentIndex: root.cursor >= root.pods.length ? root.cursor - root.pods.length : -1
+        ScrollBar.vertical: ScrollBar {
+          policy: ScrollBar.AsNeeded
+        }
+
+        delegate: Row_ {
+          required property var modelData
+          required property int index
+
+          width: ListView.view.width
+          rowIndex: root.pods.length + index
+          glyphText: root.glyphEndpoint
+          glyphColor: root.foreground
+          title: modelData.name
+          meta: modelData.workersMin !== null && modelData.workersMax !== null ? strings.t("card.workers").arg(Commons.I18n.formatNumber(modelData.workersMin)).arg(Commons.I18n.formatNumber(modelData.workersMax)) : ""
+          metaColor: root.dim
+          trailing: ""
+        }
+      }
+    }
+  }
+
+  // A pod or endpoint: glyph, name over a detail line, and a value at the end.
+  // Clicking opens it in Runpod's console.
+  component Row_: CursorSurface {
+    id: row
+
+    property int rowIndex: 0
+    property string glyphText: ""
+    property color glyphColor: root.foreground
+    property string title: ""
+    property string meta: ""
+    property color metaColor: root.dim
+    property string trailing: ""
+
+    implicitHeight: rowBody.implicitHeight + Style.space(12)
+    hasCursor: root.cursor === row.rowIndex
+    foreground: root.foreground
+
+    MouseArea {
+      anchors.fill: parent
+      hoverEnabled: true
+      cursorShape: Qt.PointingHandCursor
+      onEntered: root.cursor = row.rowIndex
+      onExited: if (root.cursor === row.rowIndex)
+        root.cursor = -1
+      onClicked: root.activate(row.rowIndex)
+    }
+
+    RowLayout {
+      id: rowBody
+
+      anchors.left: parent.left
+      anchors.right: parent.right
+      anchors.verticalCenter: parent.verticalCenter
+      anchors.leftMargin: Style.space(10)
+      anchors.rightMargin: Style.space(10)
+      spacing: Style.space(10)
+
+      Text {
+        Layout.alignment: Qt.AlignVCenter
+        textFormat: Text.PlainText
+        text: row.glyphText
+        color: row.glyphColor
+        font.family: root.fontFamily
+        font.pixelSize: Style.font.bodySmall
+      }
+
+      ColumnLayout {
+        Layout.fillWidth: true
+        spacing: Style.space(1)
+
+        Text {
+          Layout.fillWidth: true
+          textFormat: Text.PlainText
+          text: row.title
+          color: root.foreground
+          font.family: root.fontFamily
+          font.pixelSize: Style.font.body
+          elide: Text.ElideRight
+        }
+
+        Text {
+          Layout.fillWidth: true
+          visible: row.meta !== ""
+          textFormat: Text.PlainText
+          text: row.meta
+          color: row.metaColor
           font.family: root.fontFamily
           font.pixelSize: Style.font.caption
+          elide: Text.ElideRight
         }
       }
 
       Text {
-        width: parent.width
-        visible: root.errorCode !== ""
+        Layout.alignment: Qt.AlignVCenter
+        visible: row.trailing !== ""
         textFormat: Text.PlainText
-        wrapMode: Text.Wrap
-        text: strings.t(Runpod.errorKey(root.errorCode))
-        color: root.urgent
+        text: row.trailing
+        color: root.foreground
         font.family: root.fontFamily
         font.pixelSize: Style.font.bodySmall
       }
+    }
+  }
 
-      // Balance, spend, and how long the balance lasts at that spend.
-      Grid {
-        visible: root.loaded
-        columns: 2
-        columnSpacing: Style.space(16)
-        rowSpacing: Style.space(4)
+  // A section title with its count on the trailing edge, as GoDaddy's lists.
+  component SectionHeading: Item {
+    id: heading
 
-        Text {
-          textFormat: Text.PlainText
-          text: strings.t("card.balance")
-          color: root.cardDim
-          font.family: root.fontFamily
-          font.pixelSize: Style.font.body
-        }
-        Text {
-          textFormat: Text.PlainText
-          text: root.summary.balance === null ? "—" : root.money(root.summary.balance)
-          color: root.summary.lowBalance ? root.urgent : root.cardText
-          font.family: root.fontFamily
-          font.pixelSize: Style.font.body
-          font.bold: true
-        }
-        Text {
-          textFormat: Text.PlainText
-          text: strings.t("card.spend")
-          color: root.cardDim
-          font.family: root.fontFamily
-          font.pixelSize: Style.font.body
-        }
-        Text {
-          textFormat: Text.PlainText
-          text: root.summary.spendPerHr === null ? "—" : root.perHour(root.summary.spendPerHr)
-          color: root.cardText
-          font.family: root.fontFamily
-          font.pixelSize: Style.font.body
-        }
-        Text {
-          visible: root.summary.hoursLeft !== null
-          textFormat: Text.PlainText
-          text: strings.t("card.left")
-          color: root.cardDim
-          font.family: root.fontFamily
-          font.pixelSize: Style.font.body
-        }
-        Text {
-          visible: root.summary.hoursLeft !== null
-          textFormat: Text.PlainText
-          text: root.summary.hoursLeft === null ? "" : root.lastingText(root.summary.hoursLeft)
-          color: root.cardText
-          font.family: root.fontFamily
-          font.pixelSize: Style.font.body
-        }
-      }
+    property string text: ""
+    property int count: 0
 
-      Text {
-        visible: root.loaded && root.summary.lowBalance
-        textFormat: Text.PlainText
-        text: strings.t("card.low").arg(Commons.I18n.formatNumber(root.lowBalance))
-        color: root.urgent
-        font.family: root.fontFamily
-        font.pixelSize: Style.font.bodySmall
-      }
+    width: parent ? parent.width : 0
+    implicitHeight: headingText.implicitHeight
 
-      PanelSeparator {
-        visible: root.loaded
-        width: parent.width
-        foreground: root.cardText
-      }
+    PanelSectionHeader {
+      id: headingText
 
-      // Pods: failed first, then running, starting, stopped.
-      Text {
-        visible: root.loaded
-        textFormat: Text.PlainText
-        text: strings.t("card.pods") + (root.summary.pods && root.summary.pods.length > 0 ? "  " + Commons.I18n.formatNumber(root.summary.pods.length) : "")
-        color: root.cardDim
-        font.family: root.fontFamily
-        font.pixelSize: Style.font.caption
-        font.bold: true
-      }
+      anchors.left: parent.left
+      text: heading.text
+      foreground: root.foreground
+      fontFamily: root.fontFamily
+    }
 
-      Text {
-        visible: root.loaded && (!root.summary.pods || root.summary.pods.length === 0)
-        textFormat: Text.PlainText
-        text: root.summary.pods ? strings.t("card.noPods") : strings.t("card.listFailed")
-        color: root.cardDim
-        font.family: root.fontFamily
-        font.pixelSize: Style.font.bodySmall
-      }
+    Text {
+      anchors.right: parent.right
+      anchors.verticalCenter: headingText.verticalCenter
+      visible: heading.count > 0
+      textFormat: Text.PlainText
+      text: Commons.I18n.formatNumber(heading.count)
+      color: root.dim
+      font.family: root.fontFamily
+      font.pixelSize: Style.font.caption
+    }
+  }
 
-      Repeater {
-        model: root.loaded && root.summary.pods ? root.summary.pods : []
+  component EmptyLine: Text {
+    width: parent ? parent.width : 0
+    textFormat: Text.PlainText
+    color: root.dim
+    font.family: root.fontFamily
+    font.pixelSize: Style.font.body
+    horizontalAlignment: Text.AlignHCenter
+  }
 
-        Item {
-          id: podRow
+  // A label and its value on one line, as Dropbox's panel lays them out.
+  component InfoPair: RowLayout {
+    property string label: ""
+    property string value: ""
+    property color valueColor: root.foreground
 
-          required property var modelData
+    width: parent ? parent.width : 0
+    spacing: Style.space(8)
 
-          width: column.width
-          height: podText.implicitHeight
+    Text {
+      Layout.fillWidth: true
+      textFormat: Text.PlainText
+      text: parent.label
+      color: root.dim
+      font.family: root.fontFamily
+      font.pixelSize: Style.font.bodySmall
+      elide: Text.ElideRight
+    }
 
-          Text {
-            id: podDot
-
-            anchors.left: parent.left
-            anchors.top: parent.top
-            textFormat: Text.PlainText
-            text: root.glyphDot
-            color: root.statusColor(podRow.modelData.status)
-            font.family: root.fontFamily
-            font.pixelSize: Style.font.caption
-            topPadding: Style.space(3)
-          }
-
-          Column {
-            id: podText
-
-            anchors.left: podDot.right
-            anchors.leftMargin: Style.space(8)
-            anchors.right: podCost.left
-            anchors.rightMargin: Style.space(8)
-            spacing: Style.space(1)
-
-            Text {
-              width: parent.width
-              textFormat: Text.PlainText
-              text: podRow.modelData.name
-              color: root.cardText
-              font.family: root.fontFamily
-              font.pixelSize: Style.font.body
-              elide: Text.ElideRight
-            }
-            Text {
-              width: parent.width
-              textFormat: Text.PlainText
-              text: strings.t("status." + podRow.modelData.status) + (podRow.modelData.gpu !== "" ? " · " + podRow.modelData.gpu : "")
-              color: podRow.modelData.status === "error" ? root.urgent : root.cardDim
-              font.family: root.fontFamily
-              font.pixelSize: Style.font.caption
-              elide: Text.ElideRight
-            }
-          }
-
-          Text {
-            id: podCost
-
-            anchors.right: parent.right
-            anchors.top: parent.top
-            textFormat: Text.PlainText
-            text: (podRow.modelData.status === "running" || podRow.modelData.status === "starting") && podRow.modelData.costPerHr !== null ? root.perHour(podRow.modelData.costPerHr) : ""
-            color: root.cardText
-            font.family: root.fontFamily
-            font.pixelSize: Style.font.body
-          }
-        }
-      }
-
-      PanelSeparator {
-        visible: root.loaded
-        width: parent.width
-        foreground: root.cardText
-      }
-
-      Text {
-        visible: root.loaded
-        textFormat: Text.PlainText
-        text: strings.t("card.endpoints") + (root.summary.endpoints && root.summary.endpoints.length > 0 ? "  " + Commons.I18n.formatNumber(root.summary.endpoints.length) : "")
-        color: root.cardDim
-        font.family: root.fontFamily
-        font.pixelSize: Style.font.caption
-        font.bold: true
-      }
-
-      Text {
-        visible: root.loaded && (!root.summary.endpoints || root.summary.endpoints.length === 0)
-        textFormat: Text.PlainText
-        text: root.summary.endpoints ? strings.t("card.noEndpoints") : strings.t("card.listFailed")
-        color: root.cardDim
-        font.family: root.fontFamily
-        font.pixelSize: Style.font.bodySmall
-      }
-
-      Repeater {
-        model: root.loaded && root.summary.endpoints ? root.summary.endpoints : []
-
-        Item {
-          id: endpointRow
-
-          required property var modelData
-
-          width: column.width
-          height: endpointName.implicitHeight
-
-          Text {
-            id: endpointName
-
-            anchors.left: parent.left
-            anchors.right: endpointWorkers.left
-            anchors.rightMargin: Style.space(8)
-            textFormat: Text.PlainText
-            text: endpointRow.modelData.name
-            color: root.cardText
-            font.family: root.fontFamily
-            font.pixelSize: Style.font.body
-            elide: Text.ElideRight
-          }
-
-          Text {
-            id: endpointWorkers
-
-            anchors.right: parent.right
-            anchors.baseline: endpointName.baseline
-            textFormat: Text.PlainText
-            text: endpointRow.modelData.workersMin !== null && endpointRow.modelData.workersMax !== null
-              ? strings.t("card.workers").arg(Commons.I18n.formatNumber(endpointRow.modelData.workersMin)).arg(Commons.I18n.formatNumber(endpointRow.modelData.workersMax))
-              : ""
-            color: root.cardDim
-            font.family: root.fontFamily
-            font.pixelSize: Style.font.caption
-          }
-        }
-      }
-
-      PanelSeparator {
-        width: parent.width
-        foreground: root.cardText
-      }
-
-      Row {
-        spacing: Style.space(6)
-
-        Button {
-          iconText: root.glyphRefresh
-          text: strings.t("button.refresh")
-          foreground: root.cardText
-          enabled: !request.running
-          opacity: enabled ? 1 : 0.5
-          onClicked: root.refresh()
-        }
-
-        Button {
-          iconText: root.glyphOpen
-          text: strings.t("button.console")
-          foreground: root.cardText
-          onClicked: {
-            root.close()
-            if (root.bar)
-              root.bar.run("omarchy-launch-browser " + root.consoleUrl)
-          }
-        }
-      }
+    Text {
+      textFormat: Text.PlainText
+      text: parent.value
+      color: parent.valueColor
+      font.family: root.fontFamily
+      font.pixelSize: Style.font.bodySmall
     }
   }
 }
