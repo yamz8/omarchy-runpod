@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.2.5 — 2026-12-11
+
+- Tidier panel, compared side by side with Omarchy's Tailscale and
+  Bluetooth panels: one control in the header corner (open the console;
+  the panel refreshes when it opens, and r and right-click still do), the
+  low balance shown once in red instead of twice, counts inline as the
+  built-ins write them ("PODS · 4"), and sections only when they have
+  something in them, with a single line when nothing runs.
+
 ## 0.2.4 — 2026-12-11
 
 - The mark is now Runpod's outline cube (icon_square_white.svg) with its

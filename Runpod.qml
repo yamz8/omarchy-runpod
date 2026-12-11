@@ -41,7 +41,6 @@ Panel {
   readonly property string fontFamily: bar ? bar.fontFamily : Style.font.family
 
   // Material Design glyphs from the Nerd Font, as the built-in panels use.
-  readonly property string glyphRefresh: "\u{F0450}"
   readonly property string glyphOpen: "\u{F03CC}"
   readonly property string glyphDot: "\u{F0765}"
   readonly property string glyphDotOff: "\u{F0766}"
@@ -56,6 +55,11 @@ Panel {
   readonly property var pods: root.loaded && root.summary.pods ? root.summary.pods : []
   readonly property var endpoints: root.loaded && root.summary.endpoints ? root.summary.endpoints : []
   readonly property bool busy: request.running
+  // A list that failed to load still shows its section, to say so.
+  readonly property bool podsFailed: root.loaded && root.summary.pods === null
+  readonly property bool endpointsFailed: root.loaded && root.summary.endpoints === null
+  readonly property bool showPods: root.pods.length > 0 || root.podsFailed
+  readonly property bool showEndpoints: root.endpoints.length > 0 || root.endpointsFailed
 
   // The keyboard cursor over the rows, pods first: -1 until an arrow key or
   // the mouse picks one.
@@ -338,24 +342,14 @@ Panel {
             }
           }
 
+          // One control in the corner, as the built-in panels have. The
+          // panel refreshes whenever it opens; r and right-click do too.
           trailingControl: Component {
-            Row {
-              spacing: Style.space(6)
-
-              HeroButton {
-                glyph: root.glyphRefresh
-                tooltip: strings.t("button.refresh")
-                fontFamily: root.fontFamily
-                opacity: root.busy ? 0.45 : 1
-                onClicked: root.refresh()
-              }
-
-              HeroButton {
-                glyph: root.glyphOpen
-                tooltip: strings.t("button.console")
-                fontFamily: root.fontFamily
-                onClicked: root.openUrl(root.consoleUrl)
-              }
+            HeroButton {
+              glyph: root.glyphOpen
+              tooltip: strings.t("button.console")
+              fontFamily: root.fontFamily
+              onClicked: root.openUrl(root.consoleUrl)
             }
           }
         }
@@ -424,18 +418,6 @@ Panel {
             label: strings.t("card.left")
             value: root.summary.hoursLeft === null ? "" : root.lastingText(root.summary.hoursLeft)
           }
-
-          Text {
-            width: parent.width
-            visible: root.summary.lowBalance
-            topPadding: Style.space(2)
-            textFormat: Text.PlainText
-            wrapMode: Text.Wrap
-            text: strings.t("card.low").arg(Commons.I18n.formatNumber(root.lowBalance))
-            color: root.urgent
-            font.family: root.fontFamily
-            font.pixelSize: Style.font.bodySmall
-          }
         }
 
         PanelSeparator {
@@ -444,15 +426,22 @@ Panel {
         }
 
         // ── Pods ─────────────────────────────────────────────────────────
-        SectionHeading {
-          visible: root.loaded
-          text: strings.t("card.pods")
-          count: root.pods.length
+        // Nothing at all: one line instead of two empty sections.
+        EmptyLine {
+          visible: root.loaded && !root.showPods && !root.showEndpoints
+          text: strings.t("card.nothing")
+        }
+
+        PanelSectionHeader {
+          visible: root.showPods
+          text: root.pods.length > 0 ? strings.t("card.podsCount").arg(Commons.I18n.formatNumber(root.pods.length)) : strings.t("card.pods")
+          foreground: root.foreground
+          fontFamily: root.fontFamily
         }
 
         EmptyLine {
-          visible: root.loaded && root.pods.length === 0
-          text: root.summary.pods ? strings.t("card.noPods") : strings.t("card.listFailed")
+          visible: root.podsFailed
+          text: strings.t("card.listFailed")
         }
 
         Column {
@@ -482,15 +471,16 @@ Panel {
         }
 
         // ── Serverless ───────────────────────────────────────────────────
-        SectionHeading {
-          visible: root.loaded
-          text: strings.t("card.endpoints")
-          count: root.endpoints.length
+        PanelSectionHeader {
+          visible: root.showEndpoints
+          text: root.endpoints.length > 0 ? strings.t("card.endpointsCount").arg(Commons.I18n.formatNumber(root.endpoints.length)) : strings.t("card.endpoints")
+          foreground: root.foreground
+          fontFamily: root.fontFamily
         }
 
         EmptyLine {
-          visible: root.loaded && root.endpoints.length === 0
-          text: root.summary.endpoints ? strings.t("card.noEndpoints") : strings.t("card.listFailed")
+          visible: root.endpointsFailed
+          text: strings.t("card.listFailed")
         }
 
         Column {
@@ -603,37 +593,6 @@ Panel {
         font.family: root.fontFamily
         font.pixelSize: Style.font.bodySmall
       }
-    }
-  }
-
-  // A section title with its count on the trailing edge, as GoDaddy's lists.
-  component SectionHeading: Item {
-    id: heading
-
-    property string text: ""
-    property int count: 0
-
-    width: parent ? parent.width : 0
-    implicitHeight: headingText.implicitHeight
-
-    PanelSectionHeader {
-      id: headingText
-
-      anchors.left: parent.left
-      text: heading.text
-      foreground: root.foreground
-      fontFamily: root.fontFamily
-    }
-
-    Text {
-      anchors.right: parent.right
-      anchors.verticalCenter: headingText.verticalCenter
-      visible: heading.count > 0
-      textFormat: Text.PlainText
-      text: Commons.I18n.formatNumber(heading.count)
-      color: root.dim
-      font.family: root.fontFamily
-      font.pixelSize: Style.font.caption
     }
   }
 
