@@ -4,18 +4,24 @@
 
 Your [Runpod](https://www.runpod.io) account from the Omarchy bar.
 
-- **On the bar:** the Runpod icon. While pods run it carries the hourly
-  spend (`$1.38/hr`), and it turns the urgent colour when the balance drops
-  below a threshold (default $5) or a pod is in an error state.
-- **Click:** a panel built like Omarchy's own, the same size as the
-  built-in ones. It leads with three numbers: balance, burn rate and how
-  long the balance lasts. Then what you spent today and this month (split
-  into pods, serverless and storage when more than one cost something),
-  every pod (status, GPU, how long it has been up, price per hour) and your
-  serverless endpoints.
-  While nothing runs, it also shows what six common GPUs cost right now
-  (RTX 4090 and 5090, L40S, A100, H100, H200) and how much stock Runpod has.
-  Clicking a row opens Runpod's console (the pods or serverless page). **Right-click** refreshes.
+- **On the bar:** the Runpod icon. While pods run it carries the spend rate
+  (`$1.38/hr`); the `barLabel` setting can show the balance instead, as the
+  console's top bar does, or the icon alone. It turns the urgent colour when
+  the balance drops below a threshold (default $5) or a pod is in an error
+  state.
+- **Click:** a panel built like Omarchy's own, in your theme's colours, that
+  speaks the console's language. It leads with three numbers: balance,
+  spend rate and how long the balance lasts. Then, in the order of the
+  console's sidebar: every pod (status, GPU, how long it has been up, price
+  per hour), your serverless endpoints, and Billing: what you spent today and
+  this month (split into pods, serverless and storage when more than one cost
+  something).
+  While nothing runs, a Deploy section shows six common GPUs (RTX 4090 and
+  5090, L40S, A100, H100, H200) as the console's Deploy page does: the Secure
+  Cloud price it shows, Community Cloud's beside it when cheaper, and the
+  same three-bar stock meter.
+  Each part opens the console page it stands for: pods, serverless, billing
+  (also the balance) and deploy. **Right-click** refreshes.
 - **Keys** while it is open: arrows or `j`/`k` move, `Enter` opens the row,
   `r` refreshes, `o` opens the console, `Esc` closes, `Tab` moves to the next
   panel. `omarchy-shell yamz8.runpod toggle` opens it from a keybinding.
@@ -48,6 +54,7 @@ omarchy bar put yamz8.runpod --section right
 | --- | --- | --- |
 | `refreshMinutes` | 5 | Background refresh; 0 turns it off. Opening the card always refreshes. |
 | `lowBalance` | 5 | Dollars; below this the icon turns urgent. 0 never warns. |
+| `barLabel` | Spend rate | Beside the icon: `Spend rate` while pods run, `Balance` always, or `Icon` alone. |
 
 ## Privacy and network
 

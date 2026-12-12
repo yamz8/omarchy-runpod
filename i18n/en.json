@@ -50,17 +50,10 @@
   "error.oversized": "Runpod's answer was too large",
   "error.generic": "Could not read your Runpod account",
   "stat.balance": "BALANCE",
-  "stat.burn": "BURN",
   "stat.left": "LASTS",
   "stat.idle": "Idle",
-  "card.spent": "SPENT",
   "card.today": "Today",
   "card.month": "This month",
-  "card.gpus": "GPUS NOW",
-  "gpu.name": "%1 · %2 GB",
-  "stock.high": "High",
-  "stock.medium": "Medium",
-  "stock.low": "Low",
   "stock.none": "Sold out",
   "part.pods": "Pods %1",
   "part.serverless": "Serverless %1",
@@ -77,5 +70,12 @@
   "uptime.days": {
     "one": "up %1 day",
     "other": "up %1 days"
-  }
+  },
+  "stat.rate": "SPEND RATE",
+  "card.billing": "BILLING",
+  "card.billingLag": "Runpod bills about an hour behind; days are in UTC.",
+  "card.deploy": "DEPLOY",
+  "gpu.vram": "%1 GB VRAM",
+  "gpu.community": "Community $%1",
+  "gpu.communityOnly": "Community Cloud only"
 }

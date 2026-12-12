@@ -7,12 +7,14 @@ import qs.Commons as Commons
 import qs.Ui
 import "Runpod.js" as Runpod
 
-// A Runpod account from the Omarchy bar. The icon alone sits on the bar; while
-// pods run it carries the hourly spend, and it turns the urgent colour when
-// the balance is low or a pod has failed. The panel, built like Omarchy's own
-// (hero, rule, sections of rows), leads with balance, burn rate and time left,
-// then this month's spend, the pods and serverless endpoints, and, while
-// nothing runs, what the common GPUs cost right now.
+// A Runpod account from the Omarchy bar. The icon sits on the bar, with the
+// spend rate while pods run (or the balance, or nothing, by barLabel), and it
+// turns the urgent colour when the balance is low or a pod has failed. The
+// panel looks like Omarchy's own (hero, rule, sections of rows, the theme's
+// colours) and speaks the console's language: balance, spend rate and how
+// long the balance lasts, then Pods, Serverless and Billing in the console's
+// order, and, while nothing runs, the common GPUs as Deploy shows them. Each
+// part opens the console page it stands for.
 // It only ever reads: every call goes through bin/runpod, which runs
 // read-only runpodctl commands.
 Panel {
@@ -27,12 +29,17 @@ Panel {
   readonly property string helperPath: decodeURIComponent(String(Qt.resolvedUrl("bin/runpod")).replace(/^file:\/\//, ""))
   // bin/runpod caps each runpodctl answer at 1 MiB; anything this long was cut.
   readonly property int maxBytes: 4 * 1024 * 1024
-  readonly property string consoleUrl: "https://www.runpod.io/console/pods"
-  readonly property string serverlessUrl: "https://www.runpod.io/console/serverless"
-  readonly property string billingUrl: "https://www.runpod.io/console/user/billing"
+  // The console page each part of the panel stands for, as its sidebar names
+  // them. With no pods, the console's own Pods page goes on to Deploy.
+  readonly property string homeUrl: "https://console.runpod.io/"
+  readonly property string podsUrl: "https://console.runpod.io/pods"
+  readonly property string serverlessUrl: "https://console.runpod.io/serverless"
+  readonly property string billingUrl: "https://console.runpod.io/user/billing"
+  readonly property string deployUrl: "https://console.runpod.io/deploy"
 
   readonly property int refreshMinutes: Math.max(0, Math.min(120, Math.round(Number(setting("refreshMinutes", 5)) || 0)))
   readonly property int lowBalance: Math.max(0, Math.min(10000, Math.round(Number(setting("lowBalance", 5)) || 0)))
+  readonly property string barMode: String(setting("barLabel", "Spend rate"))
 
   readonly property color foreground: bar ? bar.foreground : Commons.Color.foreground
   readonly property color urgent: bar ? bar.urgent : Commons.Color.urgent
@@ -69,10 +76,24 @@ Panel {
   readonly property bool showNothing: root.loaded && !root.showSpent && !root.showPods && !root.showEndpoints && !root.showGpus
   readonly property bool showGpus: root.loaded && root.summary.gpus.length > 0 && root.summary.runningPods === 0
 
-  // The keyboard cursor over the rows, pods first: -1 until an arrow key or
+  // The keyboard cursor over the rows, in the order they show: pods,
+  // serverless endpoints, billing, then the GPUs. -1 until an arrow key or
   // the mouse picks one.
   property int cursor: -1
-  readonly property int rowCount: root.pods.length + root.endpoints.length
+  readonly property int billingIndex: root.showSpent ? root.pods.length + root.endpoints.length : -1
+  readonly property int gpuStart: root.pods.length + root.endpoints.length + (root.showSpent ? 1 : 0)
+  readonly property int rowCount: root.gpuStart + (root.showGpus ? root.summary.gpus.length : 0)
+
+  // The row item at a cursor index, to scroll it into view.
+  function rowItem(index) {
+    if (index < root.pods.length)
+      return podRepeater.itemAt(index);
+    if (index < root.pods.length + root.endpoints.length)
+      return endpointRepeater.itemAt(index - root.pods.length);
+    if (index === root.billingIndex)
+      return billingRow;
+    return gpuRepeater.itemAt(index - root.gpuStart);
+  }
 
   function money(value) {
     return strings.t("money").arg(Commons.I18n.formatNumber(value, 2));
@@ -116,7 +137,14 @@ Panel {
   function activate(index) {
     if (index < 0)
       return;
-    root.openUrl(index < root.pods.length ? root.consoleUrl : root.serverlessUrl);
+    if (index < root.pods.length)
+      root.openUrl(root.podsUrl);
+    else if (index < root.pods.length + root.endpoints.length)
+      root.openUrl(root.serverlessUrl);
+    else if (index === root.billingIndex)
+      root.openUrl(root.billingUrl);
+    else if (index < root.rowCount)
+      root.openUrl(root.deployUrl);
   }
 
   function handleKey(event) {
@@ -147,13 +175,14 @@ Panel {
       return true;
     }
     if (event.key === Qt.Key_O) {
-      root.openUrl(root.consoleUrl);
+      root.openUrl(root.homeUrl);
       return true;
     }
     return false;
   }
 
-  readonly property string barLabel: root.loaded && root.summary.spending ? root.perHour(root.summary.spendPerHr) : ""
+  readonly property var barValue: root.loaded ? Runpod.barText(root.barMode, root.summary) : null
+  readonly property string barLabel: root.barValue === null ? "" : root.barValue.kind === "money" ? root.money(root.barValue.value) : root.perHour(root.barValue.value)
   // What the bar shows. It holds still while the panel is open: a label that
   // changes width moves the panel's anchor, and the panel closes when it does.
   property string shownLabel: ""
@@ -202,6 +231,19 @@ Panel {
     return parts.length > 1 ? parts.join(" · ") : "";
   }
 
+  // The line under a GPU's name: its memory, and Community Cloud's price
+  // when it is cheaper than the Secure Cloud price beside the name.
+  function gpuDetail(gpu) {
+    var parts = [];
+    if (gpu.memory !== null)
+      parts.push(strings.t("gpu.vram").arg(Commons.I18n.formatNumber(gpu.memory)));
+    if (gpu.community !== null)
+      parts.push(strings.t("gpu.community").arg(Commons.I18n.formatNumber(gpu.community, 2)));
+    else if (gpu.communityOnly)
+      parts.push(strings.t("gpu.communityOnly"));
+    return parts.join(" · ");
+  }
+
   // How long a pod has been up: minutes, then hours, then days.
   function uptimeText(seconds) {
     if (seconds >= 172800)
@@ -234,7 +276,7 @@ Panel {
   onCursorChanged: {
     if (root.cursor < 0)
       return;
-    var item = root.cursor < root.pods.length ? podColumn.children[root.cursor] : endpointColumn.children[root.cursor - root.pods.length];
+    var item = root.rowItem(root.cursor);
     if (!item)
       return;
     var margin = Style.space(6);
@@ -379,7 +421,7 @@ Panel {
               glyph: root.glyphOpen
               tooltip: strings.t("button.console")
               fontFamily: root.fontFamily
-              onClicked: root.openUrl(root.consoleUrl)
+              onClicked: root.openUrl(root.homeUrl)
             }
           }
         }
@@ -438,11 +480,12 @@ Panel {
             label: strings.t("stat.balance")
             value: root.summary.balance === null ? "—" : root.money(root.summary.balance)
             valueColor: !root.loaded ? root.dim : root.summary.lowBalance ? root.urgent : root.foreground
+            url: root.loaded ? root.billingUrl : ""
           }
 
           Stat {
             width: parent.width / 3
-            label: strings.t("stat.burn")
+            label: strings.t("stat.rate")
             value: !root.loaded ? "—" : root.summary.spending ? root.perHour(root.summary.spendPerHr) : strings.t("stat.idle")
             valueColor: root.summary.spending ? root.foreground : root.dim
           }
@@ -458,41 +501,6 @@ Panel {
         PanelSeparator {
           visible: root.loaded
           foreground: root.foreground
-        }
-
-        // ── Spent ────────────────────────────────────────────────────────
-        PanelSectionHeader {
-          visible: root.showSpent
-          text: strings.t("card.spent")
-          foreground: root.foreground
-          fontFamily: root.fontFamily
-        }
-
-        Column {
-          width: parent.width
-          visible: root.showSpent
-          spacing: Style.spacing.labelGap
-
-          InfoPair {
-            label: strings.t("card.today")
-            value: root.summary.spentToday === null ? "—" : root.money(root.summary.spentToday)
-          }
-
-          InfoPair {
-            label: strings.t("card.month")
-            value: root.summary.spentMonth === null ? "—" : root.money(root.summary.spentMonth)
-          }
-
-          Text {
-            width: parent.width
-            textFormat: Text.PlainText
-            elide: Text.ElideRight
-            visible: text !== ""
-            text: root.breakdownText
-            color: root.dim
-            font.family: root.fontFamily
-            font.pixelSize: Style.font.caption
-          }
         }
 
         EmptyLine {
@@ -521,6 +529,8 @@ Panel {
           spacing: Style.space(2)
 
           Repeater {
+            id: podRepeater
+
             model: root.pods
 
             Row_ {
@@ -562,6 +572,8 @@ Panel {
           spacing: Style.space(2)
 
           Repeater {
+            id: endpointRepeater
+
             model: root.endpoints
 
             Row_ {
@@ -580,7 +592,85 @@ Panel {
           }
         }
 
-        // ── GPUs now ─────────────────────────────────────────────────────
+        // ── Billing ──────────────────────────────────────────────────────
+        // After what costs money now, as Billing follows the resources in
+        // the console's sidebar. The whole block opens the Billing page.
+        PanelSectionHeader {
+          visible: root.showSpent
+          text: strings.t("card.billing")
+          foreground: root.foreground
+          fontFamily: root.fontFamily
+        }
+
+        CursorSurface {
+          id: billingRow
+
+          width: parent.width
+          visible: root.showSpent
+          hasCursor: root.cursor === root.billingIndex
+          foreground: root.foreground
+          implicitHeight: billingBody.implicitHeight + Style.space(12)
+
+          MouseArea {
+            anchors.fill: parent
+            hoverEnabled: true
+            cursorShape: Qt.PointingHandCursor
+            onEntered: root.cursor = root.billingIndex
+            onExited: if (root.cursor === root.billingIndex)
+              root.cursor = -1
+            onClicked: root.activate(root.billingIndex)
+          }
+
+          Column {
+            id: billingBody
+
+            anchors.left: parent.left
+            anchors.right: parent.right
+            anchors.verticalCenter: parent.verticalCenter
+            anchors.leftMargin: Style.space(10)
+            anchors.rightMargin: Style.space(10)
+            spacing: Style.spacing.labelGap
+
+            InfoPair {
+              label: strings.t("card.today")
+              value: root.summary.spentToday === null ? "—" : root.money(root.summary.spentToday)
+            }
+
+            InfoPair {
+              label: strings.t("card.month")
+              value: root.summary.spentMonth === null ? "—" : root.money(root.summary.spentMonth)
+            }
+
+            Text {
+              width: parent.width
+              textFormat: Text.PlainText
+              elide: Text.ElideRight
+              visible: text !== ""
+              text: root.breakdownText
+              color: root.dim
+              font.family: root.fontFamily
+              font.pixelSize: Style.font.caption
+            }
+
+            // Runpod's billing runs about an hour behind, so a pod that just
+            // started is not in Today yet. Said while something is spending,
+            // when that gap shows.
+            Text {
+              width: parent.width
+              textFormat: Text.PlainText
+              wrapMode: Text.Wrap
+              visible: root.summary.spending
+              text: strings.t("card.billingLag")
+              color: root.dim
+              font.family: root.fontFamily
+              font.pixelSize: Style.font.caption
+            }
+          }
+        }
+
+        // ── Deploy ───────────────────────────────────────────────────────
+        // While nothing runs: the common GPUs as the console's Deploy page
+        // shows them, each opening that page.
         PanelSeparator {
           visible: root.showGpus && (root.showSpent || root.showPods || root.showEndpoints)
           foreground: root.foreground
@@ -588,51 +678,115 @@ Panel {
 
         PanelSectionHeader {
           visible: root.showGpus
-          text: strings.t("card.gpus")
+          text: strings.t("card.deploy")
           foreground: root.foreground
           fontFamily: root.fontFamily
         }
 
         Column {
+          id: gpuColumn
+
           width: parent.width
           visible: root.showGpus
-          spacing: Style.spacing.labelGap
+          spacing: Style.space(2)
 
           Repeater {
-            model: root.summary.gpus
+            id: gpuRepeater
 
-            RowLayout {
+            model: root.showGpus ? root.summary.gpus : []
+
+            CursorSurface {
+              id: gpuRow
+
               required property var modelData
+              required property int index
+              readonly property int rowIndex: root.gpuStart + index
+              readonly property bool soldOut: modelData.stock === "none"
 
-              width: parent ? parent.width : 0
-              spacing: Style.space(8)
+              width: gpuColumn.width
+              implicitHeight: gpuBody.implicitHeight + Style.space(12)
+              hasCursor: root.cursor === gpuRow.rowIndex
+              foreground: root.foreground
 
-              Text {
-                Layout.fillWidth: true
-                textFormat: Text.PlainText
-                elide: Text.ElideRight
-                text: modelData.memory === null ? modelData.name : strings.t("gpu.name").arg(modelData.name).arg(Commons.I18n.formatNumber(modelData.memory))
-                color: modelData.stock === "none" ? root.dim : root.foreground
-                font.family: root.fontFamily
-                font.pixelSize: Style.font.bodySmall
+              MouseArea {
+                anchors.fill: parent
+                hoverEnabled: true
+                cursorShape: Qt.PointingHandCursor
+                onEntered: root.cursor = gpuRow.rowIndex
+                onExited: if (root.cursor === gpuRow.rowIndex)
+                  root.cursor = -1
+                onClicked: root.activate(gpuRow.rowIndex)
               }
 
-              Text {
-                textFormat: Text.PlainText
-                text: strings.t("stock." + modelData.stock)
-                color: modelData.stock === "none" ? root.urgent : modelData.stock === "low" ? root.dim : root.foreground
-                font.family: root.fontFamily
-                font.pixelSize: Style.font.caption
-              }
+              // Laid out like the console's GPU card: name and price on top,
+              // memory and stock beneath.
+              GridLayout {
+                id: gpuBody
 
-              Text {
-                Layout.preferredWidth: Style.space(64)
-                horizontalAlignment: Text.AlignRight
-                textFormat: Text.PlainText
-                text: modelData.price === null ? "—" : root.perHour(modelData.price)
-                color: modelData.stock === "none" ? root.dim : root.foreground
-                font.family: root.fontFamily
-                font.pixelSize: Style.font.bodySmall
+                anchors.left: parent.left
+                anchors.right: parent.right
+                anchors.verticalCenter: parent.verticalCenter
+                anchors.leftMargin: Style.space(10)
+                anchors.rightMargin: Style.space(10)
+                columns: 2
+                columnSpacing: Style.space(8)
+                rowSpacing: Style.space(1)
+
+                Text {
+                  Layout.fillWidth: true
+                  textFormat: Text.PlainText
+                  elide: Text.ElideRight
+                  text: gpuRow.modelData.name
+                  color: gpuRow.soldOut ? root.dim : root.foreground
+                  font.family: root.fontFamily
+                  font.pixelSize: Style.font.body
+                }
+
+                Text {
+                  Layout.alignment: Qt.AlignRight
+                  textFormat: Text.PlainText
+                  text: gpuRow.modelData.price === null ? "—" : root.perHour(gpuRow.modelData.price)
+                  color: gpuRow.soldOut ? root.dim : root.foreground
+                  font.family: root.fontFamily
+                  font.pixelSize: Style.font.bodySmall
+                }
+
+                Text {
+                  Layout.fillWidth: true
+                  textFormat: Text.PlainText
+                  elide: Text.ElideRight
+                  text: root.gpuDetail(gpuRow.modelData)
+                  color: root.dim
+                  font.family: root.fontFamily
+                  font.pixelSize: Style.font.caption
+                }
+
+                Item {
+                  Layout.alignment: Qt.AlignRight | Qt.AlignVCenter
+                  implicitWidth: gpuRow.soldOut ? soldOutText.implicitWidth : meter.implicitWidth
+                  implicitHeight: soldOutText.implicitHeight
+
+                  StockMeter {
+                    id: meter
+
+                    anchors.right: parent.right
+                    anchors.verticalCenter: parent.verticalCenter
+                    visible: !gpuRow.soldOut
+                    filled: Runpod.stockBars(gpuRow.modelData.stock)
+                  }
+
+                  Text {
+                    id: soldOutText
+
+                    anchors.right: parent.right
+                    visible: gpuRow.soldOut
+                    textFormat: Text.PlainText
+                    text: strings.t("stock.none")
+                    color: root.urgent
+                    font.family: root.fontFamily
+                    font.pixelSize: Style.font.caption
+                  }
+                }
               }
             }
           }
@@ -734,30 +888,69 @@ Panel {
     horizontalAlignment: Text.AlignHCenter
   }
 
-  // A headline number over its small label.
-  component Stat: Column {
+  // A headline number over its small label. With a url it opens that page,
+  // as the balance in the console's top bar opens Billing.
+  component Stat: Item {
+    id: stat
+
     property string label: ""
     property string value: ""
     property color valueColor: root.foreground
+    property string url: ""
 
-    spacing: Style.space(2)
+    implicitHeight: statColumn.implicitHeight
 
-    Text {
-      textFormat: Text.PlainText
-      text: parent.value
-      color: parent.valueColor
-      font.family: root.fontFamily
-      font.pixelSize: Style.font.heading
-      font.bold: true
+    Column {
+      id: statColumn
+
+      spacing: Style.space(2)
+
+      Text {
+        textFormat: Text.PlainText
+        text: stat.value
+        color: stat.valueColor
+        font.family: root.fontFamily
+        font.pixelSize: Style.font.heading
+        font.bold: true
+      }
+
+      Text {
+        textFormat: Text.PlainText
+        text: stat.label
+        color: root.dim
+        font.family: root.fontFamily
+        font.pixelSize: Style.font.caption
+        font.letterSpacing: 1
+      }
     }
 
-    Text {
-      textFormat: Text.PlainText
-      text: parent.label
-      color: root.dim
-      font.family: root.fontFamily
-      font.pixelSize: Style.font.caption
-      font.letterSpacing: 1
+    MouseArea {
+      width: statColumn.implicitWidth
+      height: statColumn.implicitHeight
+      enabled: stat.url !== ""
+      cursorShape: Qt.PointingHandCursor
+      onClicked: root.openUrl(stat.url)
+    }
+  }
+
+  // Runpod's stock level as the console draws it, three bars filled from the
+  // left (high 3, medium 2, low 1), in the theme's accent.
+  component StockMeter: Row {
+    property int filled: 0
+
+    spacing: Style.space(3)
+
+    Repeater {
+      model: 3
+
+      Rectangle {
+        required property int index
+
+        width: Style.space(10)
+        height: Style.space(4)
+        radius: height / 2
+        color: index < parent.filled ? Commons.Color.accent : Util.alpha(root.foreground, 0.15)
+      }
     }
   }
 

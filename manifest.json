@@ -2,7 +2,7 @@
   "schemaVersion": 1,
   "id": "yamz8.runpod",
   "name": "Runpod",
-  "version": "0.3.2",
+  "version": "0.3.3",
   "author": "yamz8",
   "license": "MIT",
   "description": "Your Runpod account from the Omarchy bar: balance, hourly spend, pods and serverless endpoints, read-only, through Runpod's official runpodctl CLI",
@@ -14,7 +14,7 @@
     "category": "Plugin",
     "defaultSection": "right",
     "allowMultiple": false,
-    "defaults": { "refreshMinutes": 5, "lowBalance": 5 },
+    "defaults": { "refreshMinutes": 5, "lowBalance": 5, "barLabel": "Spend rate" },
     "schema": [
       {
         "key": "refreshMinutes",
@@ -35,6 +35,14 @@
         "step": 1,
         "defaultValue": 5,
         "description": "Below this the bar label turns the urgent colour."
+      },
+      {
+        "key": "barLabel",
+        "type": "enum",
+        "label": "Beside the icon",
+        "options": ["Spend rate", "Balance", "Icon"],
+        "defaultValue": "Spend rate",
+        "description": "Spend rate shows $/hr while pods run. Balance always shows it, as the console's top bar does. Icon shows the icon alone."
       }
     ]
   }

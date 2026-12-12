@@ -117,7 +117,7 @@ test("names sort with their numbers in order", () => {
   assert.deepEqual(plain(s.pods.map((p) => p.name)), ["run-9", "run-10"])
 })
 
-test("the GPU board picks common cards, cheapest price, and stock", () => {
+test("the GPU board picks common cards, the console's price, and stock", () => {
   const gpus = [
     { displayName: "H100 SXM", memoryInGb: 80, communityPricePerHr: 2.69, securePricePerHr: 4.39, stockStatus: "High" },
     { displayName: "RTX 4090", memoryInGb: 24, communityPricePerHr: null, securePricePerHr: 0.89, stockStatus: "Low" },
@@ -126,10 +126,11 @@ test("the GPU board picks common cards, cheapest price, and stock", () => {
     { displayName: "A100 SXM", memoryInGb: 80, stockStatus: "weird" }
   ]
   assert.deepEqual(plain(r.summarize({ gpus }, 0).gpus), [
-    { name: "RTX 4090", memory: 24, price: 0.89, stock: "low" },
-    { name: "L40S", memory: 48, price: 1.09, stock: "none" },
-    { name: "A100 SXM", memory: 80, price: null, stock: "none" },
-    { name: "H100 SXM", memory: 80, price: 2.69, stock: "high" }
+    { name: "RTX 4090", memory: 24, price: 0.89, community: null, communityOnly: false, stock: "low" },
+    { name: "L40S", memory: 48, price: 1.09, community: null, communityOnly: false, stock: "none" },
+    { name: "A100 SXM", memory: 80, price: null, community: null, communityOnly: false, stock: "none" },
+    // Secure Cloud's price, as the console's GPU card shows it, with Community's beside it.
+    { name: "H100 SXM", memory: 80, price: 4.39, community: 2.69, communityOnly: false, stock: "high" }
   ])
   assert.deepEqual(plain(r.summarize({ gpus: null }, 0).gpus), [])
 })
@@ -157,4 +158,29 @@ test("pods in runpodctl 3.2.0's own shape get their GPU name, cost and uptime", 
     ["cpu-box", "stopped", "CPU", null, null]
   ])
   assert.equal(s.runningPods, 2)
+})
+
+test("a GPU with only a Community Cloud price says so, and a dearer Community price is left out", () => {
+  const only = r.gpuOffer({ displayName: "RTX 5090", communityPricePerHr: 0.69, securePricePerHr: null, stockStatus: "Medium" })
+  assert.deepEqual(plain(only), { name: "RTX 5090", memory: null, price: 0.69, community: null, communityOnly: true, stock: "medium" })
+  const dearer = r.gpuOffer({ displayName: "L40S", communityPricePerHr: 1.2, securePricePerHr: 0.99, stockStatus: "High" })
+  assert.equal(dearer.price, 0.99)
+  assert.equal(dearer.community, null)
+  assert.equal(r.gpuOffer({ displayName: "X", securePricePerHr: 0, communityPricePerHr: "0.5" }).price, 0.5)
+})
+
+test("stock fills the console's three bars", () => {
+  assert.deepEqual(["high", "medium", "low", "none", "odd"].map((s) => r.stockBars(s)), [3, 2, 1, 0, 0])
+})
+
+test("the bar label follows the barLabel setting", () => {
+  const running = r.summarize({ balance: 3.64, spendPerHr: 0.16 }, 0)
+  const idle = r.summarize({ balance: 3.64, spendPerHr: 0 }, 0)
+  assert.deepEqual(plain(r.barText("Spend rate", running)), { kind: "perHour", value: 0.16 })
+  assert.equal(r.barText("Spend rate", idle), null)
+  assert.deepEqual(plain(r.barText("Balance", idle)), { kind: "money", value: 3.64 })
+  assert.equal(r.barText("Balance", r.summarize({}, 0)), null)
+  assert.equal(r.barText("Icon", running), null)
+  // An unknown value, say from an older shell.json, falls back to the spend rate.
+  assert.deepEqual(plain(r.barText("whatever", running)), { kind: "perHour", value: 0.16 })
 })

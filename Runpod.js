@@ -181,8 +181,36 @@ function hoursLeft(balance, spendPerHr) {
 
 // Everything the bar and the card show, from bin/runpod's data.
 
-// Prototype: the GPUs worth a glance, in this order, by Runpod's display name.
+// The GPUs worth a glance, in this order, by Runpod's display name.
 var GPU_PICKS = ["RTX 4090", "RTX 5090", "L40S", "A100 SXM", "H100 SXM", "H200 SXM"]
+
+function positive(value) {
+  var n = amount(value)
+  return n !== null && n > 0 ? n : null
+}
+
+// One GPU as the console's Deploy page shows it. The price is Secure Cloud's,
+// as on the console's GPU cards and runpodctl's default, so the panel and the
+// page it opens agree; Community Cloud's comes beside it when it is cheaper,
+// and stands alone when Secure Cloud has none. Stock is the console's three
+// bars: high 3, medium 2, low 1, none for sold out.
+function gpuOffer(gpu) {
+  var secure = positive(gpu.securePricePerHr)
+  var community = positive(gpu.communityPricePerHr)
+  var stock = gpu.available === false ? "none" : String(gpu.stockStatus || "").toLowerCase()
+  return {
+    name: cleanText(gpu.displayName, 40),
+    memory: amount(gpu.memoryInGb),
+    price: secure !== null ? secure : community,
+    community: secure !== null && community !== null && community < secure ? community : null,
+    communityOnly: secure === null && community !== null,
+    stock: ["high", "medium", "low"].indexOf(stock) >= 0 ? stock : "none"
+  }
+}
+
+function stockBars(stock) {
+  return stock === "high" ? 3 : stock === "medium" ? 2 : stock === "low" ? 1 : 0
+}
 
 function normalizeGpus(list) {
   if (!Array.isArray(list))
@@ -198,16 +226,22 @@ function normalizeGpus(list) {
     var gpu = byName[GPU_PICKS[k]]
     if (!gpu)
       continue
-    var prices = [amount(gpu.communityPricePerHr), amount(gpu.securePricePerHr)].filter(function (p) { return p !== null && p > 0 })
-    var stock = gpu.available === false ? "none" : String(gpu.stockStatus || "").toLowerCase()
-    out.push({
-      name: cleanText(gpu.displayName, 40),
-      memory: amount(gpu.memoryInGb),
-      price: prices.length ? Math.min.apply(null, prices) : null,
-      stock: ["high", "medium", "low"].indexOf(stock) >= 0 ? stock : "none"
-    })
+    out.push(gpuOffer(gpu))
   }
   return out
+}
+
+// What the bar shows beside the icon, by the barLabel setting: the spend
+// rate while pods run (the default), the balance always, as the console's
+// top bar does, or nothing.
+function barText(mode, summary) {
+  if (!summary)
+    return null
+  if (mode === "Balance")
+    return summary.balance !== null ? { kind: "money", value: summary.balance } : null
+  if (mode === "Icon")
+    return null
+  return summary.spending ? { kind: "perHour", value: summary.spendPerHr } : null
 }
 
 function summarize(data, lowBalance) {

@@ -1,5 +1,26 @@
 # Changelog
 
+## 0.3.3 — 2026-12-12
+
+Speaks the console's language, in Omarchy's look.
+
+- GPU prices match the console's Deploy page: the Secure Cloud price, with
+  Community Cloud's beside it when cheaper. Before, the panel showed the
+  cheaper Community price alone, so clicking through showed a different
+  number.
+- Stock is the console's three-bar meter, drawn in the theme's accent.
+- The console's words: Spend rate (was Burn), Billing (was Spent), Deploy
+  (was GPUs now), and "GB VRAM".
+- Sections follow the console's sidebar: Pods, Serverless, then Billing.
+- Every part opens its own console page on console.runpod.io (the old
+  www.runpod.io/console links): Billing and the balance open Billing, a GPU
+  opens Deploy, the header opens Home. Billing and the GPUs are rows the
+  keyboard moves through too.
+- While something is spending, Billing says Runpod bills about an hour
+  behind, by UTC day, so a new pod missing from Today does not look wrong.
+- New setting `barLabel`: the spend rate (default), the balance always, or
+  the icon alone.
+
 ## 0.3.2 — 2026-12-12
 
 - Fix: a real pod showed no GPU. runpodctl 3.2.0 prints a flat `gpuId`
