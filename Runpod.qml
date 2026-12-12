@@ -14,10 +14,10 @@ import "Runpod.js" as Runpod
 // The panel looks like Omarchy's own (hero, rule, sections of rows, the
 // theme's colours) and speaks the console's language. It opens on an
 // overview: balance, spend rate and how long the balance lasts, then Pods,
-// Serverless, Storage and Billing (with this month's spend by day), and,
-// while nothing runs, the common GPUs. Enter or a click on a pod, on Billing
-// or on a GPU opens a page of its own inside the panel; Esc or Backspace
-// comes back. Serverless and storage rows open their console pages.
+// Serverless, Storage and a Billing row, in the order of the console's
+// sidebar, and, while nothing runs, the common GPUs. Enter or a click on a
+// pod, on Billing or on a GPU opens a page of its own inside the panel; Esc
+// or Backspace comes back. Serverless and storage rows open their console pages.
 //
 // Every call goes through bin/runpod. It only reads, unless allowActions is
 // on: then a pod can be stopped or started, one at a time, after a yes.
@@ -81,6 +81,7 @@ Panel {
   readonly property string glyphVolume: "\u{F01BC}"
   readonly property string glyphStop: "\u{F04DB}"
   readonly property string glyphStart: "\u{F040A}"
+  readonly property string glyphBilling: "\u{F0128}"
   readonly property string glyphBack: Commons.I18n.rightToLeft ? "\u{F0054}" : "\u{F004D}"
   readonly property string glyphMore: Commons.I18n.rightToLeft ? "\u{F0141}" : "\u{F0142}"
 
@@ -156,10 +157,6 @@ Panel {
   property string actionVerb: ""
   property string actionError: ""
   property string actionErrorId: ""
-
-  // Bars grow in once as the panel opens, from part of their height, never
-  // from nothing; with animations off they are simply there.
-  property real growth: 1
 
   // The row item at a cursor index on the page in view, to scroll it into
   // view.
@@ -578,23 +575,10 @@ Panel {
     flick.contentY = 0;
     if (!root.opened)
       root.shownLabel = root.barLabel;
-    if (root.opened) {
-      grow.restart();
+    if (root.opened)
       root.refresh();
-    }
   }
   Component.onCompleted: root.refresh()
-
-  NumberAnimation {
-    id: grow
-
-    target: root
-    property: "growth"
-    from: 0.35
-    to: 1
-    duration: Style.duration(240)
-    easing.type: Easing.OutCubic
-  }
 
   Translations {
     id: strings
@@ -936,102 +920,23 @@ Panel {
           }
 
           // ── Billing ────────────────────────────────────────────────────
-          // After what costs money now, as Billing follows the resources in
-          // the console's sidebar: this month by day, and what it went to.
-          // The whole block opens the Billing page.
+          // One row, after what costs money now, as Billing follows the
+          // resources in the console's sidebar. Its page has the month by
+          // day and by pod; here it says what today cost, and the month
+          // while the headline numbers are busy with how long the balance
+          // lasts.
           Section {
             visible: root.showSpent
             title: strings.t("card.billing")
-            // The month's total sits in the header while the headline
-            // numbers are busy with how long the balance lasts.
-            value: root.summary.hoursLeft !== null && root.showSpent ? strings.t("card.monthTotal").arg(root.money(root.summary.spentMonth)) : ""
 
-            CursorSurface {
+            Row_ {
               id: billingRow
 
-              x: -root.gutter
-              width: parent.width + 2 * root.gutter
-              hasCursor: root.cursor === root.billingIndex
-              foreground: root.foreground
-              implicitHeight: billingBody.implicitHeight + Style.space(14)
-
-              HoverHandler {
-                cursorShape: Qt.PointingHandCursor
-                onHoveredChanged: {
-                  if (hovered)
-                    root.cursor = root.billingIndex;
-                  else if (root.cursor === root.billingIndex)
-                    root.cursor = -1;
-                }
-              }
-
-              MouseArea {
-                anchors.fill: parent
-                onClicked: root.activate(root.billingIndex)
-              }
-
-              Column {
-                id: billingBody
-
-                x: root.gutter
-                width: parent.width - 2 * root.gutter
-                anchors.verticalCenter: parent.verticalCenter
-                spacing: Style.space(6)
-
-                DayBars {
-                  id: overviewBars
-
-                  width: parent.width
-                  height: Style.space(34)
-                  visible: root.month !== null
-                  days: root.month ? root.month.days : []
-                  max: root.month ? root.month.max : 0
-                  todayIndex: root.month ? root.month.today - 1 : -1
-                }
-
-                // Under the chart: the day under the pointer, or the month
-                // and today's spend (left out while it is nothing).
-                RowLayout {
-                  width: parent.width
-                  visible: root.month !== null
-                  spacing: Style.space(8)
-
-                  Caption {
-                    Layout.fillWidth: true
-                    elide: Text.ElideRight
-                    text: overviewBars.hovered >= 0 ? strings.t("card.dayValue").arg(root.dayLabel(overviewBars.hovered)).arg(root.money(root.month.days[overviewBars.hovered].total)) : root.monthLabel()
-                    color: overviewBars.hovered >= 0 ? root.foreground : root.dim
-                  }
-
-                  Caption {
-                    visible: overviewBars.hovered < 0 && root.summary.spentToday !== null && root.summary.spentToday > 0.005
-                    text: strings.t("card.todayValue").arg(root.money(root.summary.spentToday || 0))
-                    color: root.foreground
-                  }
-                }
-
-                SplitBar {
-                  width: parent.width
-                  visible: root.showSplit
-                  amounts: root.kindAmounts
-                }
-
-                KindLegend {
-                  width: parent.width
-                  visible: root.showSplit
-                  amounts: root.kindAmounts
-                }
-
-                // Runpod's billing runs about an hour behind, so a pod that
-                // just started is not in today yet. Said while something is
-                // spending, when that gap shows.
-                Caption {
-                  width: parent.width
-                  wrapMode: Text.Wrap
-                  visible: root.summary.spending
-                  text: strings.t("card.billingLag")
-                }
-              }
+              rowIndex: root.billingIndex
+              glyphText: root.glyphBilling
+              title: root.month ? root.monthLabel() : strings.t("card.month")
+              meta: root.summary.spentToday !== null && root.summary.spentToday > 0.005 ? strings.t("card.todayValue").arg(root.money(root.summary.spentToday)) : strings.t("card.billingHint")
+              trailing: root.summary.hoursLeft !== null && root.showSpent ? strings.t("card.monthTotal").arg(root.money(root.summary.spentMonth)) : ""
             }
           }
 
@@ -1838,7 +1743,7 @@ Panel {
         color: Util.alpha(root.foreground, 0.08)
 
         Rectangle {
-          width: Math.max(height, parent.width * Math.max(0, Math.min(1, barRow.fraction)) * root.growth)
+          width: Math.max(height, parent.width * Math.max(0, Math.min(1, barRow.fraction)))
           height: parent.height
           radius: height / 2
           color: root.accent
@@ -1878,7 +1783,7 @@ Panel {
     function stack(day) {
       var values = [day.pods, day.serverless, day.storage], out = [], y = bars.height;
       for (var i = 0; i < 3; i++) {
-        var h = values[i] > 0 && bars.max > 0 ? Math.max(1, values[i] / bars.max * bars.height * root.growth) : 0;
+        var h = values[i] > 0 && bars.max > 0 ? Math.max(1, values[i] / bars.max * bars.height) : 0;
         if (h > 0 && y < bars.height)
           y -= 1;
         y -= h;
@@ -1919,7 +1824,7 @@ Panel {
           anchors.bottom: parent.bottom
           width: parent.width
           visible: !bars.stacked && slotItem.value > 0
-          height: bars.max > 0 ? Math.max(Style.space(2), slotItem.value / bars.max * bars.height * root.growth) : 0
+          height: bars.max > 0 ? Math.max(Style.space(2), slotItem.value / bars.max * bars.height) : 0
           radius: Math.min(width / 2, Style.space(2))
           color: slotItem.index === bars.todayIndex || slotItem.index === bars.shown ? root.accent : Util.mix(root.foreground, root.surface, 0.55)
         }
@@ -2025,7 +1930,7 @@ Panel {
         required property var modelData
 
         x: modelData.x
-        width: modelData.w * root.growth
+        width: modelData.w
         height: split.height
         radius: height / 2
         color: root.kindColors[modelData.kind]

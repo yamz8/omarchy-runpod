@@ -321,3 +321,9 @@ test("a pod carries what its page shows, blank when runpodctl leaves it out", ()
   const [bare] = r.normalizePods([{ id: "p2", runtimeStatus: "running", containerDiskInGb: "lots", volumeInGb: 0 }], {})
   assert.deepEqual([bare.image, bare.dataCenter, bare.containerDisk, bare.volumeDisk, bare.vcpus], ["", "", null, null, null])
 })
+
+test("the pace waits for the second day of the month", () => {
+  assert.equal(r.summarize({ spentMonth: 3, today: "2026-12-01", billDays: [] }, 5).pace, null)
+  assert.equal(r.summarize({ spentMonth: 3, today: "2026-12-01", billDays: [] }, 5).dailyAverage, 3)
+  assert.equal(r.summarize({ spentMonth: 4, today: "2026-12-02", billDays: [] }, 5).pace, 62)
+})

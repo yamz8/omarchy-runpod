@@ -125,10 +125,13 @@ summary)
     def sum($a): ($a | map(select(. != null))) as $k | if ($k | length) == 0 then null else ($k | add) end;
     # Each day of the month per kind, with the pod, endpoint or volume it
     # was for: what the daily chart and the cost of each pod are drawn from.
+    # Rows for the same day and the same thing are added up first, so the cap
+    # below never drops part of what the month total counts.
     def rows($x; $kind): if ($x | type) == "array" then [$x[] | select(type == "object")
         | {kind: $kind, date: ((.startTime // "") | tostring | .[0:10]),
-           id: ((.podId // .endpointId // .networkVolumeId // "") | tostring | .[0:40]), amount: amt}
-        | select(.amount > 0)] else [] end;
+           id: ((.podId // .endpointId // .networkVolumeId // "") | tostring | .[0:40]), amount: amt}]
+        | group_by([.date, .id]) | map(.[0] + {amount: (map(.amount) | add)}) | map(select(.amount > 0))
+        else [] end;
     def fresh($x): ($details[0] // []) as $d | if ($x | type) == "array" then $x | map(
         if type == "object" then
           . as $p | ([$d[] | select(.id == $p.id)][0]) as $g

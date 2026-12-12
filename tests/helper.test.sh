@@ -51,7 +51,7 @@ reset() {
   printf '%s' '[{"id":"e1","name":"whisper","workersMin":0,"workersMax":3}]' >"$work/endpoints"
   printf '%s' '[{"id":"v1","name":"models","size":100,"dataCenterId":"EU-RO-1","type":"STANDARD","extra":"dropped"}]' >"$work/volumes"
   today=$(date -u +%Y-%m-%d)
-  printf '%s' '[{"podId":"p1","startTime":"2000-01-02T00:00:00Z","totalAmount":2},{"podId":"p1","startTime":"'"$today"'T00:00:00Z","totalAmount":0.5}]' >"$work/bill-pods"
+  printf '%s' '[{"podId":"p1","startTime":"2000-01-02T00:00:00Z","totalAmount":1.5},{"podId":"p1","startTime":"2000-01-02T00:00:00Z","totalAmount":0.5},{"podId":"p1","startTime":"'"$today"'T00:00:00Z","totalAmount":0.5}]' >"$work/bill-pods"
   printf '%s' '[]' >"$work/bill-serverless"
   printf '%s' '[{"startTime":"2000-01-02T00:00:00Z","totalAmount":0.25}]' >"$work/bill-network-volume"
   printf '%s' '[{"displayName":"RTX 4090","gpuId":"x","memoryInGb":24,"communityPricePerHr":0.34,"securePricePerHr":0.89,"stockStatus":"Low","available":true,"dataCenterAvailability":[1,2]}]' >"$work/gpus"
@@ -70,7 +70,7 @@ check "billing asks from the 1st of the month" "$(grep -c -- "--start-time $(dat
 check "month spend adds every kind" "$(jq -c '[.data.spentMonth, .data.monthPods, .data.monthServerless, .data.monthStorage]' <<<"$out")" '[2.75,2.5,0,0.25]'
 check "today counts only today's buckets" "$(jq -c .data.spentToday <<<"$out")" 0.5
 check "today is the UTC date" "$(jq -r .data.today <<<"$out")" "$today"
-check "each day's rows carry kind, date and pod" "$(jq -c '.data.billDays' <<<"$out")" '[{"kind":"pods","date":"2000-01-02","id":"p1","amount":2},{"kind":"pods","date":"'"$today"'","id":"p1","amount":0.5},{"kind":"storage","date":"2000-01-02","id":"","amount":0.25}]'
+check "each day's rows carry kind, date and pod, the same pod's day added up" "$(jq -c '.data.billDays' <<<"$out")" '[{"kind":"pods","date":"2000-01-02","id":"p1","amount":2},{"kind":"pods","date":"'"$today"'","id":"p1","amount":0.5},{"kind":"storage","date":"2000-01-02","id":"","amount":0.25}]'
 check "gpus keep only what the card shows" "$(jq -c '.data.gpus[0] | keys' <<<"$out")" '["available","communityPricePerHr","displayName","gpuId","memoryInGb","securePricePerHr","stockStatus"]' 
 check "volumes keep what the card shows, data center under one name" "$(jq -c '.data.volumes[0]' <<<"$out")" '{"id":"v1","name":"models","size":100,"dataCenter":"EU-RO-1","type":"STANDARD"}'
 check "update check is off" "$(grep -vc 'nocheck=1' "$work/calls")" 0

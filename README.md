@@ -17,10 +17,9 @@ Your [Runpod](https://www.runpod.io) account from the Omarchy bar.
   sidebar: every pod (status, GPU, how long it has been up, price per hour,
   or for a stopped pod what its disk still costs a month), your serverless
   endpoints, Storage (each network volume, its size, data center and
-  monthly cost), and Billing: a bar for each day of the month so far, with
-  today in the accent and the day under the pointer read out, and a split
-  bar of what the month went to (pods, serverless, storage) when more than
-  one kind cost something. While nothing runs, Deploy lists six common GPUs
+  monthly cost), and Billing as one row: today's spend, and the month's
+  while the headline numbers show how long the balance lasts. Its page has
+  the charts. While nothing runs, Deploy lists six common GPUs
   one line each, with the console's three-bar stock meter and its Secure
   Cloud price; the line in hand adds Community Cloud's.
 - **Pages:** `Enter` or a click on a pod, on Billing or on a GPU opens a
@@ -29,7 +28,8 @@ Your [Runpod](https://www.runpod.io) account from the Omarchy bar.
 
   ![The Billing, pod and Deploy pages (made-up account)](docs/pages.png)
 
-  - **Billing:** this month, the daily average and the month at that pace;
+  - **Billing:** this month, the daily average and the month at that pace
+    (from the second day of the month);
     a taller daily chart split by kind, whose days `←`/`→` walk; the split
     bar; and what each pod cost this month, most first.
   - **A pod:** its price, uptime and cost this month, its own daily chart,

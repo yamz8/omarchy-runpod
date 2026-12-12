@@ -1,5 +1,19 @@
 # Changelog
 
+## 0.7.0 — 2026-12-12
+
+- The overview follows the console's sidebar: Pods, Serverless, Storage,
+  then Billing as a single row (the month, today's spend, and the month's
+  total while the headline numbers show how long the balance lasts). The
+  daily chart and the split bar live on the Billing page, one Enter away.
+- `bin/runpod` adds up billing rows for the same day and pod before it caps
+  them, so a busy account's chart and per-pod costs still add up to the
+  month.
+- "At this pace" waits for the second day of the month instead of
+  stretching a part of one day over thirty.
+- No more grow-in animation on the charts: a page the keyboard opens many
+  times a day should just appear.
+
 ## 0.6.0 — 2026-12-12
 
 The panel's look and its depth, planned as 0.5.0 and 0.6.0 and shipped

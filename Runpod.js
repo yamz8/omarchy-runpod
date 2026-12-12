@@ -438,7 +438,9 @@ function summarize(data, lowBalance) {
     // The month so far per day, and the month at that pace: Runpod's own
     // totals divided out, never a forecast of anything else.
     dailyAverage: spentMonth !== null && month ? spentMonth / month.today : null,
-    pace: spentMonth !== null && month ? spentMonth / month.today * month.count : null,
+    // One day is too little to project a month from, so the pace waits for
+    // the second.
+    pace: spentMonth !== null && month && month.today >= 2 ? spentMonth / month.today * month.count : null,
     gpus: normalizeGpus(d.gpus),
     board: gpuBoard(d.gpus)
   }

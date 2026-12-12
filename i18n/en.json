@@ -145,5 +145,6 @@
     "other": "%1 days"
   },
   "duration.justStarted": "<1 min",
-  "card.moreGpus": "%1 more on Deploy"
+  "card.moreGpus": "%1 more on Deploy",
+  "card.billingHint": "Spend by day and by pod"
 }
