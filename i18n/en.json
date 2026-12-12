@@ -77,5 +77,6 @@
   "card.deploy": "DEPLOY",
   "gpu.vram": "%1 GB VRAM",
   "gpu.community": "Community $%1",
-  "gpu.communityOnly": "Community Cloud only"
+  "gpu.communityOnly": "Community Cloud only",
+  "uptime.justStarted": "up <1 min"
 }

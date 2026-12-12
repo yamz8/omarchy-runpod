@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.3.5 — 2026-12-12
+
+- A pod up for under a minute says "up <1 min", not "up 0 min".
+- Checked with a real running pod (status, GPU, uptime, price, the billing
+  note, keyboard moving onto Billing) and in a light theme (Flexoki Light).
+
 ## 0.3.4 — 2026-12-12
 
 - Fix: a running pod could show as Starting, with no uptime. Checked with a

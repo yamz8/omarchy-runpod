@@ -250,6 +250,8 @@ Panel {
       return strings.tn("uptime.days", Math.floor(seconds / 86400)).arg(Commons.I18n.formatNumber(Math.floor(seconds / 86400)));
     if (seconds >= 3600)
       return strings.tn("uptime.hours", Math.floor(seconds / 3600)).arg(Commons.I18n.formatNumber(Math.floor(seconds / 3600)));
+    if (seconds < 60)
+      return strings.t("uptime.justStarted");
     return strings.tn("uptime.minutes", Math.floor(seconds / 60)).arg(Commons.I18n.formatNumber(Math.floor(seconds / 60)));
   }
 
