@@ -6,7 +6,7 @@ import vm from "node:vm"
 // Runpod.js is a QML JavaScript resource, not a module: run it in a context
 // of its own, as QML does, and read its functions off that context.
 const source = readFileSync(new URL("../Runpod.js", import.meta.url), "utf8").replace(/^\.pragma library$/m, "")
-const r = vm.createContext({ Array, JSON, Math, Number, String, isFinite })
+const r = vm.createContext({ Array, Date, JSON, Math, Number, String, isFinite })
 vm.runInContext(source, r)
 
 // Values made inside the context have its prototypes, so compare plain copies.
@@ -228,4 +228,96 @@ test("action errors have their own explanations", () => {
   assert.equal(r.errorKey("READ_ONLY"), "error.readOnly")
   assert.equal(r.errorKey("NOT_FOUND"), "error.notFound")
   assert.equal(r.errorKey("WRONG_STATE"), "error.wrongState")
+})
+
+const rows = [
+  { kind: "pods", date: "2026-12-02", id: "abc123", amount: 0.43 },
+  { kind: "storage", date: "2026-12-02", id: "v1", amount: 0.1 },
+  { kind: "serverless", date: "2026-12-12", id: "e1", amount: "0.25" },
+  { kind: "pods", date: "2026-12-12", id: "abc123", amount: 1 },
+  { kind: "pods", date: "2026-12-12", id: "zzz999", amount: 2 },
+  // Last month, a day still to come, odd kinds, ids and amounts: all dropped.
+  { kind: "pods", date: "2026-11-30", id: "abc123", amount: 5 },
+  { kind: "pods", date: "2026-12-20", id: "abc123", amount: 5 },
+  { kind: "gpu", date: "2026-12-02", amount: 5 },
+  { kind: "pods", date: "2026-12-03", id: "BAD id", amount: 1 },
+  { kind: "pods", date: "2026-12-04", id: "abc123", amount: -3 },
+  { kind: "pods", date: "2026-12-04", id: "abc123", amount: true },
+  null, "text",
+]
+
+test("the month comes by UTC day, every day of it, later days marked future", () => {
+  const m = plain(r.monthBilling(rows, "2026-12-12"))
+  assert.equal(m.count, 31)
+  assert.equal(m.today, 12)
+  assert.equal(m.days.length, 31)
+  assert.deepEqual(m.days[1], { day: 2, pods: 0.43, serverless: 0, storage: 0.1, total: 0.53, future: false })
+  assert.equal(m.days[11].total, 3.25)
+  // A pod id that is not Runpod's shape counts toward the day, never as a pod.
+  assert.equal(m.days[2].total, 1)
+  assert.equal(m.days[12].future, true)
+  assert.equal(m.days[19].total, 0)
+  assert.equal(m.max, 3.25)
+  assert.equal(r.monthBilling(rows, "2026-02-12").count, 28)
+  assert.equal(r.monthBilling(rows, "2028-02-12").count, 29)
+})
+
+test("each pod's month is ranked, most first, day by day", () => {
+  const m = r.monthBilling(rows, "2026-12-12")
+  assert.deepEqual(plain(m.pods.map((p) => [p.id, p.total])), [["zzz999", 2], ["abc123", 1.43]])
+  const pod = r.podMonth(m, "abc123")
+  assert.equal(pod.days[1], 0.43)
+  assert.equal(pod.days[11], 1)
+  assert.equal(r.podMonth(m, "nope"), null)
+  assert.equal(r.podMonth(null, "abc123"), null)
+})
+
+test("a missing or odd today gives no month", () => {
+  assert.equal(r.monthBilling(rows, undefined), null)
+  assert.equal(r.monthBilling(rows, "12/12/2026"), null)
+  assert.equal(r.monthBilling(rows, "2026-13-01"), null)
+  assert.equal(r.monthBilling(rows, "2026-02-30"), null)
+  assert.equal(r.monthBilling("nope", "2026-12-12").max, 0)
+})
+
+test("the daily average and the month at that pace come from Runpod's own total", () => {
+  const s = r.summarize({ spentMonth: 24, today: "2026-12-12", billDays: [] }, 5)
+  assert.equal(s.dailyAverage, 2)
+  assert.equal(s.pace, 62)
+  const none = r.summarize({ spentMonth: null, today: "2026-12-12" }, 5)
+  assert.equal(none.dailyAverage, null)
+  assert.equal(none.pace, null)
+  assert.equal(r.summarize({ spentMonth: 24 }, 5).pace, null)
+})
+
+test("how long the balance lasts turns warning under a day and urgent under two hours", () => {
+  assert.equal(r.runwayLevel(100, false), "")
+  assert.equal(r.runwayLevel(23, false), "warning")
+  assert.equal(r.runwayLevel(1.5, false), "urgent")
+  assert.equal(r.runwayLevel(100, true), "urgent")
+  assert.equal(r.runwayLevel(null, false), "")
+})
+
+test("the Deploy board lists every GPU once, in stock first, cheapest first", () => {
+  const board = plain(r.gpuBoard([
+    { displayName: "B", securePricePerHr: 2, stockStatus: "High" },
+    { displayName: "A", securePricePerHr: 1, available: false },
+    { displayName: "C", securePricePerHr: 0.5, communityPricePerHr: 0.3, stockStatus: "Low" },
+    { displayName: "C", securePricePerHr: 9, stockStatus: "Low" },
+    { displayName: "D", communityPricePerHr: 0.4, stockStatus: "Medium" },
+    { displayName: "", securePricePerHr: 1 },
+    { displayName: "E" },
+    null,
+  ]))
+  assert.deepEqual(board.map((g) => g.name), ["D", "C", "B", "A"])
+  assert.equal(board[0].communityOnly, true)
+  assert.equal(board[3].stock, "none")
+  assert.deepEqual(plain(r.gpuBoard(null)), [])
+})
+
+test("a pod carries what its page shows, blank when runpodctl leaves it out", () => {
+  const [pod] = r.normalizePods([{ id: "p1", name: "x", runtimeStatus: "running", imageName: "img:1\u0007", dataCenterId: "EU-RO-1", containerDiskInGb: 20, volumeInGb: 50, vcpuCount: 16, memoryInGb: 62.4 }], {})
+  assert.deepEqual([pod.image, pod.dataCenter, pod.containerDisk, pod.volumeDisk, pod.vcpus, pod.memory], ["img:1", "EU-RO-1", 20, 50, 16, 62])
+  const [bare] = r.normalizePods([{ id: "p2", runtimeStatus: "running", containerDiskInGb: "lots", volumeInGb: 0 }], {})
+  assert.deepEqual([bare.image, bare.dataCenter, bare.containerDisk, bare.volumeDisk, bare.vcpus], ["", "", null, null, null])
 })

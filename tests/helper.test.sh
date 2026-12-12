@@ -69,6 +69,8 @@ check "only read commands run" "$(cut -d' ' -f1-2 "$work/calls" | sort | tr '\n'
 check "billing asks from the 1st of the month" "$(grep -c -- "--start-time $(date -u +%Y-%m-01)T00:00:00Z --end-time" "$work/calls")" 3
 check "month spend adds every kind" "$(jq -c '[.data.spentMonth, .data.monthPods, .data.monthServerless, .data.monthStorage]' <<<"$out")" '[2.75,2.5,0,0.25]'
 check "today counts only today's buckets" "$(jq -c .data.spentToday <<<"$out")" 0.5
+check "today is the UTC date" "$(jq -r .data.today <<<"$out")" "$today"
+check "each day's rows carry kind, date and pod" "$(jq -c '.data.billDays' <<<"$out")" '[{"kind":"pods","date":"2000-01-02","id":"p1","amount":2},{"kind":"pods","date":"'"$today"'","id":"p1","amount":0.5},{"kind":"storage","date":"2000-01-02","id":"","amount":0.25}]'
 check "gpus keep only what the card shows" "$(jq -c '.data.gpus[0] | keys' <<<"$out")" '["available","communityPricePerHr","displayName","gpuId","memoryInGb","securePricePerHr","stockStatus"]' 
 check "volumes keep what the card shows, data center under one name" "$(jq -c '.data.volumes[0]' <<<"$out")" '{"id":"v1","name":"models","size":100,"dataCenter":"EU-RO-1","type":"STANDARD"}'
 check "update check is off" "$(grep -vc 'nocheck=1' "$work/calls")" 0

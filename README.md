@@ -1,6 +1,6 @@
 # Runpod for Omarchy
 
-![The Runpod panel, idle with a volume and GPU prices, and with two pods running (made-up account)](docs/panel.png)
+![The Runpod panel's overview, idle and with two pods running (made-up account)](docs/panel.png)
 
 Your [Runpod](https://www.runpod.io) account from the Omarchy bar.
 
@@ -10,23 +10,41 @@ Your [Runpod](https://www.runpod.io) account from the Omarchy bar.
   the balance drops below a threshold (default $5) or a pod is in an error
   state.
 - **Click:** a panel built like Omarchy's own, in your theme's colours, that
-  speaks the console's language. It leads with three numbers: balance,
-  spend rate and how long the balance lasts. Then, in the order of the
-  console's sidebar: every pod (status, GPU, how long it has been up, price
-  per hour, or for a stopped pod what its disk still costs a month), your
-  serverless endpoints, Storage (each network volume, its size, data center
-  and monthly cost), and Billing: what you spent today and this month (split
-  into pods, serverless and storage when more than one cost something).
-  While nothing runs, a Deploy section shows six common GPUs (RTX 4090 and
-  5090, L40S, A100, H100, H200) as the console's Deploy page does: the Secure
-  Cloud price it shows, Community Cloud's beside it when cheaper, and the
-  same three-bar stock meter.
-  Each part opens the console page it stands for: pods, serverless, storage,
-  billing (also the balance) and deploy. **Right-click** refreshes.
+  speaks the console's language. It opens on an overview that leads with
+  three numbers: balance, spend rate, and how long the balance lasts (in the
+  theme's warning colour under a day, urgent under two hours), or this
+  month's spend while nothing runs. Then, in the order of the console's
+  sidebar: every pod (status, GPU, how long it has been up, price per hour,
+  or for a stopped pod what its disk still costs a month), your serverless
+  endpoints, Storage (each network volume, its size, data center and
+  monthly cost), and Billing: a bar for each day of the month so far, with
+  today in the accent and the day under the pointer read out, and a split
+  bar of what the month went to (pods, serverless, storage) when more than
+  one kind cost something. While nothing runs, Deploy lists six common GPUs
+  one line each, with the console's three-bar stock meter and its Secure
+  Cloud price; the line in hand adds Community Cloud's.
+- **Pages:** `Enter` or a click on a pod, on Billing or on a GPU opens a
+  page of its own inside the panel; `Esc` or `Backspace` (or the arrow in
+  its corner) comes back.
+
+  ![The Billing, pod and Deploy pages (made-up account)](docs/pages.png)
+
+  - **Billing:** this month, the daily average and the month at that pace;
+    a taller daily chart split by kind, whose days `←`/`→` walk; the split
+    bar; and what each pod cost this month, most first.
+  - **A pod:** its price, uptime and cost this month, its own daily chart,
+    and its details (GPU, vCPU and memory, disks, data center, image, id),
+    with stop or start when that is turned on.
+  - **Deploy:** every GPU Runpod lists, in stock first and cheapest first,
+    Secure and Community Cloud side by side.
+
+  Serverless and storage rows, the balance and the corner button open their
+  console pages. **Right-click** on the bar icon refreshes.
 - **Keys** while it is open: arrows or `j`/`k` move, `Enter` opens the row,
-  `s` stops or starts a pod (with `allowActions`),
-  `r` refreshes, `o` opens the console, `Esc` closes, `Tab` moves to the next
-  panel. `omarchy-shell yamz8.runpod toggle` opens it from a keybinding.
+  `Esc` or `Backspace` goes back (and closes from the overview), `s` stops or
+  starts a pod (with `allowActions`), `r` refreshes, `o` opens the console
+  page for what is in view, `Tab` moves to the next panel.
+  `omarchy-shell yamz8.runpod toggle` opens it from a keybinding.
 
 It is **read-only** unless you turn on stop and start (below), and it never
 creates or deletes anything. Every call goes through `bin/runpod`, which
@@ -34,8 +52,11 @@ runs read commands of Runpod's official CLI: `runpodctl user`,
 `pod list --all` (and `pod get` for each pod meant to be running, up to ten,
 since the list can trail a pod's real state), `serverless list`,
 `network-volume list`, `gpu list`, and
-`billing pods|serverless|network-volume` for this month by day. "Today" is
-Runpod's billing day, which runs on UTC.
+`billing pods|serverless|network-volume` for this month by day, which also
+gives each pod's cost. Days are Runpod's billing days, which run on UTC, and
+its billing runs about an hour behind. The month "at this pace" is this
+month's total divided by the days so far, times the days in the month:
+arithmetic on Runpod's own numbers, not a forecast.
 
 Monthly storage costs use Runpod's published rates: $0.20/GB for a stopped
 pod's volume disk, and $0.07/GB for a standard network volume ($0.05/GB

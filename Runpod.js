@@ -146,7 +146,14 @@ function normalizePods(list, names) {
       // runpodctl gives it only while the container runs.
       uptime: amount(p.uptimeSeconds) !== null && p.uptimeSeconds >= 0 ? amount(p.uptimeSeconds) : null,
       // What a stopped pod keeps paying for: its volume disk.
-      storageMonthly: stoppedDiskMonthly(p)
+      storageMonthly: stoppedDiskMonthly(p),
+      // For the pod's own page; each is blank when runpodctl leaves it out.
+      image: cleanText(p.imageName || p.image, 80),
+      dataCenter: cleanText(p.dataCenterId || (p.machine && typeof p.machine === "object" ? p.machine.dataCenterId : ""), 20),
+      containerDisk: gigabytes(p.containerDiskInGb),
+      volumeDisk: gigabytes(p.volumeInGb),
+      vcpus: gigabytes(p.vcpuCount),
+      memory: gigabytes(p.memoryInGb)
     })
   }
   pods.sort(function (a, b) {
@@ -154,6 +161,12 @@ function normalizePods(list, names) {
     return d !== 0 ? d : compareNames(a.name, b.name)
   })
   return pods
+}
+
+// A whole number of gigabytes (or vCPUs) worth showing, or null.
+function gigabytes(value) {
+  var n = amount(value)
+  return n !== null && n > 0 && n < 1000000 ? Math.round(n) : null
 }
 
 function normalizeEndpoints(list) {
@@ -224,6 +237,14 @@ function normalizeVolumes(list) {
 
 // Hours the balance lasts at the current spend, or null when nothing is
 // being spent.
+// How the hours left should look: "urgent" under two hours or when the
+// balance is already low, "warning" under a day, otherwise "".
+function runwayLevel(hours, low) {
+  if (low || (hours !== null && hours < 2))
+    return "urgent"
+  return hours !== null && hours < 24 ? "warning" : ""
+}
+
 function hoursLeft(balance, spendPerHr) {
   if (balance === null || spendPerHr === null || spendPerHr <= 0)
     return null
@@ -295,6 +316,88 @@ function barText(mode, summary) {
   return summary.spending ? { kind: "perHour", value: summary.spendPerHr } : null
 }
 
+// Every GPU Runpod lists, for the Deploy page: in stock first, then by
+// price, cheapest first, each name once.
+function gpuBoard(list) {
+  if (!Array.isArray(list))
+    return []
+  var seen = {}, out = []
+  for (var i = 0; i < list.length && out.length < 60; i++) {
+    var g = list[i]
+    if (!g || typeof g !== "object")
+      continue
+    var offer = gpuOffer(g)
+    if (offer.name === "" || offer.price === null || seen[offer.name])
+      continue
+    seen[offer.name] = true
+    out.push(offer)
+  }
+  out.sort(function (a, b) {
+    var x = a.stock === "none" ? 1 : 0, y = b.stock === "none" ? 1 : 0
+    return x !== y ? x - y : a.price - b.price
+  })
+  return out
+}
+
+var KINDS = ["pods", "serverless", "storage"]
+
+// This month by UTC day, as Runpod bills it: every day of the month, each
+// with what pods, serverless and storage cost that day (days still to come
+// are marked future), and what each pod cost, day by day. From the helper's
+// billDays rows and its today (YYYY-MM-DD, UTC). Null when today is unusable.
+function monthBilling(rows, today) {
+  var m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(typeof today === "string" ? today : "")
+  if (!m)
+    return null
+  var year = Number(m[1]), month = Number(m[2]), day = Number(m[3])
+  if (month < 1 || month > 12)
+    return null
+  var count = new Date(Date.UTC(year, month, 0)).getUTCDate()
+  if (day < 1 || day > count)
+    return null
+  var prefix = m[1] + "-" + m[2] + "-"
+  var days = []
+  for (var i = 0; i < count; i++)
+    days.push({ day: i + 1, pods: 0, serverless: 0, storage: 0, total: 0, future: i + 1 > day })
+  var byPod = {}, podList = []
+  if (Array.isArray(rows))
+    for (var k = 0; k < rows.length && k < 5000; k++) {
+      var r = rows[k]
+      if (!r || typeof r !== "object" || KINDS.indexOf(r.kind) < 0 || typeof r.date !== "string" || r.date.indexOf(prefix) !== 0)
+        continue
+      var d = Number(r.date.slice(8, 10))
+      var value = amount(r.amount)
+      if (!(d >= 1 && d <= day) || value === null || value <= 0 || value > 1000000)
+        continue
+      days[d - 1][r.kind] += value
+      days[d - 1].total += value
+      if (r.kind === "pods" && /^[a-z0-9]{1,40}$/.test(String(r.id))) {
+        if (!byPod[r.id]) {
+          var series = []
+          for (var j = 0; j < count; j++) series.push(0)
+          byPod[r.id] = { id: r.id, total: 0, days: series }
+          podList.push(byPod[r.id])
+        }
+        byPod[r.id].total += value
+        byPod[r.id].days[d - 1] += value
+      }
+    }
+  podList.sort(function (a, b) { return b.total - a.total })
+  var max = 0
+  for (var n = 0; n < count; n++) max = Math.max(max, days[n].total)
+  return { year: year, month: month, today: day, count: count, days: days, max: max, pods: podList.slice(0, 50) }
+}
+
+// What one pod cost this month, day by day, or null when it cost nothing.
+function podMonth(month, id) {
+  if (!month)
+    return null
+  for (var i = 0; i < month.pods.length; i++)
+    if (month.pods[i].id === id)
+      return month.pods[i]
+  return null
+}
+
 function summarize(data, lowBalance) {
   var d = data && typeof data === "object" ? data : {}
   var balance = amount(d.balance)
@@ -310,6 +413,8 @@ function summarize(data, lowBalance) {
       if (pods[i].status === "running" || pods[i].status === "starting") running++
       if (pods[i].status === "error") failed++
     }
+  var month = monthBilling(d.billDays, d.today)
+  var spentMonth = amount(d.spentMonth)
   var threshold = Number(lowBalance)
   var low = balance !== null && isFinite(threshold) && threshold > 0 && balance < threshold
   return {
@@ -325,11 +430,17 @@ function summarize(data, lowBalance) {
     lowBalance: low,
     alert: low || failed > 0,
     spentToday: amount(d.spentToday),
-    spentMonth: amount(d.spentMonth),
+    spentMonth: spentMonth,
     monthPods: amount(d.monthPods),
     monthServerless: amount(d.monthServerless),
     monthStorage: amount(d.monthStorage),
-    gpus: normalizeGpus(d.gpus)
+    month: month,
+    // The month so far per day, and the month at that pace: Runpod's own
+    // totals divided out, never a forecast of anything else.
+    dailyAverage: spentMonth !== null && month ? spentMonth / month.today : null,
+    pace: spentMonth !== null && month ? spentMonth / month.today * month.count : null,
+    gpus: normalizeGpus(d.gpus),
+    board: gpuBoard(d.gpus)
   }
 }
 

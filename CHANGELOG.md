@@ -1,5 +1,41 @@
 # Changelog
 
+## 0.6.0 — 2026-12-12
+
+The panel's look and its depth, planned as 0.5.0 and 0.6.0 and shipped
+together.
+
+- Pages inside the panel. `Enter` or a click on a pod, on Billing or on a
+  GPU opens its page; `Esc`, `Backspace` or the back arrow returns, with
+  the cursor where it was. `o` and the corner button open the console page
+  for what is in view.
+  - Billing: this month, the daily average and the month at that pace; a
+    daily chart split into pods, serverless and storage, whose days the
+    arrow keys walk; the split bar; and each pod's cost this month, ranked.
+  - A pod: price, uptime, cost this month, its own daily chart, and its
+    details (GPU, vCPU and memory, disks, data center, image, id), with
+    stop or start when `allowActions` is on.
+  - Deploy: every GPU Runpod lists, in stock and cheapest first, with
+    Secure and Community Cloud in columns.
+- Charts on the overview: a bar per day of this month in Billing (today in
+  the accent, the day under the pointer read out), and a split bar with a
+  legend for what the month went to, when more than one kind cost
+  something. Bars grow in as the panel opens, unless animations are off.
+- One left edge: section headers, names, labels and charts line up, and a
+  row's highlight reaches into the panel's padding instead. Every section
+  has the same space above it; rules only after the headline numbers and
+  before Deploy.
+- While nothing runs, the third headline number is this month's spend, not
+  a dash. How long the balance lasts is in the warning colour under a day
+  and urgent under two hours.
+- Deploy on the overview is one line per GPU; Community Cloud's price shows
+  on the line in hand, and the header says how many more the page has.
+- Names are a little heavier than the details under them. Today's spend is
+  left out while it is nothing.
+- `bin/runpod` passes this month's billing rows by day, kind and pod
+  (`billDays`) and the UTC date (`today`).
+- New README screenshots, from a made-up account.
+
 ## 0.4.0 — 2026-12-12
 
 - New Storage section: each network volume with its size, data center and

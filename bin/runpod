@@ -4,8 +4,8 @@
 # stdout:
 #
 #   runpod summary      balance, spend per hour, pods, serverless endpoints,
-#                       network volumes, this month's and today's spend, and
-#                       GPU prices (read-only)
+#                       network volumes, this month's spend by day, kind and
+#                       pod, and GPU prices (read-only)
 #   runpod stop <id>    stop one running pod
 #   runpod start <id>   start one stopped pod
 #
@@ -123,6 +123,12 @@ summary)
     def total($x): if ($x | type) == "array" then ($x | map(select(type == "object") | amt) | add // 0) else null end;
     def day($x): if ($x | type) == "array" then ($x | map(select(type == "object" and ((.startTime // "") | tostring | startswith($today))) | amt) | add // 0) else null end;
     def sum($a): ($a | map(select(. != null))) as $k | if ($k | length) == 0 then null else ($k | add) end;
+    # Each day of the month per kind, with the pod, endpoint or volume it
+    # was for: what the daily chart and the cost of each pod are drawn from.
+    def rows($x; $kind): if ($x | type) == "array" then [$x[] | select(type == "object")
+        | {kind: $kind, date: ((.startTime // "") | tostring | .[0:10]),
+           id: ((.podId // .endpointId // .networkVolumeId // "") | tostring | .[0:40]), amount: amt}
+        | select(.amount > 0)] else [] end;
     def fresh($x): ($details[0] // []) as $d | if ($x | type) == "array" then $x | map(
         if type == "object" then
           . as $p | ([$d[] | select(.id == $p.id)][0]) as $g
@@ -142,6 +148,8 @@ summary)
         monthPods: total($b[0]),
         monthServerless: total($b[1]),
         monthStorage: total($b[2]),
+        today: $today,
+        billDays: ((rows($b[0]; "pods") + rows($b[1]; "serverless") + rows($b[2]; "storage")) | .[0:3000]),
         gpus: (if ($gpus[0] | type) == "array" then [$gpus[0][0:100][] | select(type == "object")
           | {gpuId, displayName, memoryInGb, communityPricePerHr, securePricePerHr, stockStatus, available}] else null end)
       }}' 2>/dev/null || fail UNREADABLE "Could not read runpodctl's answer" 14
