@@ -1,5 +1,16 @@
 # Changelog
 
+## 0.3.4 — 2026-12-12
+
+- Fix: a running pod could show as Starting, with no uptime. Checked with a
+  real pod: minutes after its container started, runpodctl 3.2.0's
+  `pod list` still had it initializing (awaiting_container) with no
+  uptime, while `pod get` had it running for 288 seconds. Each pod meant
+  to be running, up to ten, is now also read on its own, side by side, and
+  its status and uptime win. Ids that are not Runpod's lowercase letters
+  and digits are never passed on, and a failed read keeps the list's
+  answer.
+
 ## 0.3.3 — 2026-12-12
 
 Speaks the console's language, in Omarchy's look.

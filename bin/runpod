@@ -80,7 +80,25 @@ summary)
   done
   { run gpus gpu list || printf 'null' >"$tmp/gpus"; } &
   wait
+  # `pod list` can trail a pod's real state: in runpodctl 3.2.0 a pod up for
+  # minutes still listed as initializing (awaiting_container) with no uptime,
+  # while `pod get` had it running. So each pod meant to be running, up to
+  # ten, is read on its own too, side by side, and its status and uptime win.
+  # Ids are Runpod's own lowercase letters and digits; anything else is
+  # skipped, never passed on.
+  printf '[]' >"$tmp/details"
+  mapfile -t running < <(jq -r 'if type == "array" then .[0:200][] | select(type == "object" and .desiredStatus == "RUNNING") | .id // empty else empty end' "$tmp/pods" 2>/dev/null | grep -E '^[a-z0-9]{1,40}$' | head -n 10)
+  if ((${#running[@]} > 0)); then
+    for i in "${!running[@]}"; do
+      { run "pod-$i" pod get "${running[$i]}" || printf 'null' >"$tmp/pod-$i"; } &
+    done
+    wait
+    files=()
+    for i in "${!running[@]}"; do files+=("$tmp/pod-$i"); done
+    jq -cs '[.[] | select(type == "object" and (.id | type) == "string") | {id, runtimeStatus, uptimeSeconds}]' "${files[@]}" >"$tmp/details" 2>/dev/null || printf '[]' >"$tmp/details"
+  fi
   jq -cn \
+    --slurpfile details "$tmp/details" \
     --arg today "$(date -u +%Y-%m-%d)" \
     --slurpfile user "$tmp/user" \
     --slurpfile pods "$tmp/pods" \
@@ -94,13 +112,18 @@ summary)
     def total($x): if ($x | type) == "array" then ($x | map(select(type == "object") | amt) | add // 0) else null end;
     def day($x): if ($x | type) == "array" then ($x | map(select(type == "object" and ((.startTime // "") | tostring | startswith($today))) | amt) | add // 0) else null end;
     def sum($a): ($a | map(select(. != null))) as $k | if ($k | length) == 0 then null else ($k | add) end;
+    def fresh($x): ($details[0] // []) as $d | if ($x | type) == "array" then $x | map(
+        if type == "object" then
+          . as $p | ([$d[] | select(.id == $p.id)][0]) as $g
+          | if $g == null then . else . + {runtimeStatus: ($g.runtimeStatus // .runtimeStatus), uptimeSeconds: ($g.uptimeSeconds // .uptimeSeconds)} end
+        else . end) else $x end;
     ($user[0] // {}) as $u
     | [$billPods[0], $billServerless[0], $billStorage[0]] as $b
     | {data: {
         balance: ($u.clientBalance // null),
         spendPerHr: ($u.currentSpendPerHr // null),
         spendLimit: ($u.spendLimit // null),
-        pods: list($pods[0]),
+        pods: fresh(list($pods[0])),
         endpoints: list($endpoints[0]),
         spentMonth: sum($b | map(total(.))),
         spentToday: sum($b | map(day(.))),

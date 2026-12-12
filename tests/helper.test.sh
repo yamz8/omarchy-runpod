@@ -15,7 +15,7 @@ cat >"$work/bin/runpodctl" <<'FAKE'
 echo "$* | nocheck=${RUNPOD_NO_UPDATE_CHECK:-}" >>"$FAKE_DIR/calls"
 case "$1" in
 user) name=user ;;
-pod) name=pods ;;
+pod) [[ $2 == get ]] && name=pod-get-$3 || name=pods ;;
 serverless) name=endpoints ;;
 billing) name=bill-$2 ;;
 gpu) name=gpus ;;
@@ -95,6 +95,23 @@ head -c 3000000 /dev/zero | tr '\0' 'x' >"$work/pods"
 out=$("$here/bin/runpod" summary)
 check "an oversized pod list is cut and dropped" "$(jq -c '.data.pods' <<<"$out")" null
 check "the answer stays small" "$(( ${#out} < 4096 ))" 1
+
+reset
+# runpodctl 3.2.0's real answers for one pod, a few minutes after it started:
+# the list still says initializing, the pod's own read has it running.
+printf '%s' '[{"id":"wwep7uyxq947s6","name":"test","desiredStatus":"RUNNING","runtimeStatus":"initializing","runtimeStatusReason":"awaiting_container","costPerHr":0.24},{"id":"BAD;rm","name":"odd","desiredStatus":"RUNNING","runtimeStatus":"initializing"},{"id":"s1","name":"off","desiredStatus":"EXITED","runtimeStatus":"stopped"}]' >"$work/pods"
+printf '%s' '{"id":"wwep7uyxq947s6","desiredStatus":"RUNNING","runtimeStatus":"running","uptimeSeconds":288,"costPerHr":0.24}' >"$work/pod-get-wwep7uyxq947s6"
+out=$("$here/bin/runpod" summary)
+check "a running pod's own read corrects the list" "$(jq -c '.data.pods[0] | [.runtimeStatus, .uptimeSeconds]' <<<"$out")" '["running",288]'
+check "only running pods with clean ids are read on their own" "$(grep -c '^pod get' "$work/calls")" 1
+check "an id that is not Runpod's shape is never passed on" "$(grep -c 'BAD' "$work/calls")" 0
+check "the odd pod keeps the list's word" "$(jq -c '.data.pods[1].runtimeStatus' <<<"$out")" '"initializing"'
+
+reset
+printf '%s' '[{"id":"p2","name":"x","desiredStatus":"RUNNING","runtimeStatus":"initializing"}]' >"$work/pods"
+printf '%s' '{"error":"boom","code":"server"}' >"$work/pod-get-p2.err"
+out=$("$here/bin/runpod" summary)
+check "a failed pod read keeps the list's answer" "$(jq -c '[.data.balance, .data.pods[0].runtimeStatus]' <<<"$out")" '[12.5,"initializing"]'
 
 reset
 check "unknown command is refused" "$("$here/bin/runpod" start p1 | jq -r .error.code)" USAGE

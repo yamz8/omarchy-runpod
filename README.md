@@ -28,7 +28,7 @@ Your [Runpod](https://www.runpod.io) account from the Omarchy bar.
 
 It is **read-only**. It never starts, stops or creates anything. Every call
 goes through `bin/runpod`, which runs read commands of Runpod's official CLI:
-`runpodctl user`, `pod list --all`, `serverless list`, `gpu list`, and
+`runpodctl user`, `pod list --all` (and `pod get` for each pod meant to be running, up to ten, since the list can trail a pod's real state), `serverless list`, `gpu list`, and
 `billing pods|serverless|network-volume` for this month by day. "Today" is
 Runpod's billing day, which runs on UTC.
 
