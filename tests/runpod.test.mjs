@@ -327,3 +327,12 @@ test("the pace waits for the second day of the month", () => {
   assert.equal(r.summarize({ spentMonth: 3, today: "2026-12-01", billDays: [] }, 5).dailyAverage, 3)
   assert.equal(r.summarize({ spentMonth: 4, today: "2026-12-02", billDays: [] }, 5).pace, 62)
 })
+
+test("a pod that cost under half a cent this month is left out of the ranking", () => {
+  const m = r.monthBilling([
+    { kind: "pods", date: "2026-12-02", id: "abc123", amount: 0.004 },
+    { kind: "pods", date: "2026-12-02", id: "def456", amount: 0.02 },
+  ], "2026-12-12")
+  assert.deepEqual(plain(m.pods.map((p) => p.id)), ["def456"])
+  assert.equal(m.days[1].total, 0.024)
+})

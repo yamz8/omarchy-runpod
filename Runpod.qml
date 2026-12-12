@@ -14,10 +14,12 @@ import "Runpod.js" as Runpod
 // The panel looks like Omarchy's own (hero, rule, sections of rows, the
 // theme's colours) and speaks the console's language. It opens on an
 // overview: balance, spend rate and how long the balance lasts, then Pods,
-// Serverless, Storage and a Billing row, in the order of the console's
-// sidebar, and, while nothing runs, the common GPUs. Enter or a click on a
-// pod, on Billing or on a GPU opens a page of its own inside the panel; Esc
-// or Backspace comes back. Serverless and storage rows open their console pages.
+// Serverless and Storage in the order of the console's sidebar, and, while
+// nothing runs, the common GPUs. The gear in the corner (or b) opens the
+// account page, as GoDaddy's opens its settings: Billing, with the month by
+// day and by pod, then the plugin's settings. Enter or a click on a pod or a
+// GPU opens a page of its own; Esc or Backspace comes back. Serverless and
+// storage rows open their console pages.
 //
 // Every call goes through bin/runpod. It only reads, unless allowActions is
 // on: then a pod can be stopped or started, one at a time, after a yes.
@@ -81,7 +83,8 @@ Panel {
   readonly property string glyphVolume: "\u{F01BC}"
   readonly property string glyphStop: "\u{F04DB}"
   readonly property string glyphStart: "\u{F040A}"
-  readonly property string glyphBilling: "\u{F0128}"
+  readonly property string glyphSettings: "\u{F0493}"
+  readonly property string glyphClose: "\u{F0156}"
   readonly property string glyphBack: Commons.I18n.rightToLeft ? "\u{F0054}" : "\u{F004D}"
   readonly property string glyphMore: Commons.I18n.rightToLeft ? "\u{F0141}" : "\u{F0142}"
 
@@ -108,7 +111,7 @@ Panel {
   readonly property bool showGpus: root.loaded && root.summary.gpus.length > 0 && root.summary.runningPods === 0
   // Nothing below the headline numbers at all: say so in one line, rather
   // than end the card on a rule.
-  readonly property bool showNothing: root.loaded && !root.showSpent && !root.showPods && !root.showEndpoints && !root.showVolumes && !root.showGpus
+  readonly property bool showNothing: root.loaded && !root.showPods && !root.showEndpoints && !root.showVolumes && !root.showGpus
 
   // ── Pages ────────────────────────────────────────────────────────────
   // "" is the overview; "billing", "pod" (with pageId) and "deploy" are the
@@ -132,11 +135,10 @@ Panel {
 
   // The keyboard cursor over the rows of the page in view. -1 until an arrow
   // key or the pointer picks one. On the overview the rows run pods,
-  // serverless endpoints, volumes, billing, then the GPUs.
+  // serverless endpoints, volumes, then the GPUs.
   property int cursor: -1
   readonly property int volumeStart: root.pods.length + root.endpoints.length
-  readonly property int billingIndex: root.showSpent ? root.volumeStart + root.volumes.length : -1
-  readonly property int gpuStart: root.volumeStart + root.volumes.length + (root.showSpent ? 1 : 0)
+  readonly property int gpuStart: root.volumeStart + root.volumes.length
   readonly property bool pageHasAction: root.allowActions && root.pagePod !== null && Runpod.podAction(root.pagePod) !== "" && root.pagePod.id !== root.actionId
   readonly property int rowCount: {
     if (root.page === "billing")
@@ -173,8 +175,6 @@ Panel {
       return endpointRepeater.itemAt(index - root.pods.length);
     if (index < root.volumeStart + root.volumes.length)
       return volumeRepeater.itemAt(index - root.volumeStart);
-    if (index === root.billingIndex)
-      return billingRow;
     return gpuRepeater.itemAt(index - root.gpuStart);
   }
 
@@ -297,8 +297,6 @@ Panel {
       root.openUrl(root.serverlessUrl);
     else if (index < root.volumeStart + root.volumes.length)
       root.openUrl(root.storageUrl);
-    else if (index === root.billingIndex)
-      root.openPage("billing");
     else
       root.openPage("deploy", "", root.boardIndex(root.summary.gpus[index - root.gpuStart].name));
   }
@@ -411,8 +409,12 @@ Panel {
       return true;
     }
     if (event.key === Qt.Key_Down || event.key === Qt.Key_J) {
-      if (root.rowCount > 0)
-        root.cursor = Math.min(root.rowCount - 1, root.cursor + 1);
+      // Past the last row the page scrolls on to its end, so what sits
+      // below the rows (the account page's settings) is in reach too.
+      if (root.rowCount > 0 && root.cursor < root.rowCount - 1)
+        root.cursor = root.cursor + 1;
+      else
+        flick.contentY = Math.max(0, flick.contentHeight - flick.height);
       return true;
     }
     if (event.key === Qt.Key_Up || event.key === Qt.Key_K) {
@@ -433,6 +435,11 @@ Panel {
     }
     if (event.key === Qt.Key_R) {
       root.refresh();
+      return true;
+    }
+    if (event.key === Qt.Key_B) {
+      if (root.page === "")
+        root.openPage("billing");
       return true;
     }
     if (event.key === Qt.Key_O) {
@@ -479,10 +486,12 @@ Panel {
     return strings.t("hero.updated").arg(root.timeLabel(root.loadedAt));
   }
 
-  readonly property string heroTitle: root.page === "billing" ? strings.t("page.billing") : root.page === "deploy" ? strings.t("page.deploy") : root.page === "pod" ? (root.pagePod ? root.pagePod.name : root.pageId) : strings.t("hero.title")
+  readonly property string heroTitle: root.page === "billing" ? strings.t("page.account") : root.page === "deploy" ? strings.t("page.deploy") : root.page === "pod" ? (root.pagePod ? root.pagePod.name : root.pageId) : strings.t("hero.title")
   readonly property string heroMeta: {
+    // The account page keeps the overview's line, so the header holds still
+    // as the corner button flips between them.
     if (root.page === "billing")
-      return strings.t("page.billingMeta").arg(root.monthLabel()).arg(root.timeLabel(root.loadedAt));
+      return root.overviewMeta;
     if (root.page === "deploy")
       return strings.t("page.deployMeta");
     if (root.page === "pod")
@@ -536,7 +545,7 @@ Panel {
   // A pod's line on the Billing page: its name while it still exists.
   function billedName(id) {
     var pod = root.podById(id);
-    return pod ? pod.name : strings.t("card.removedPod");
+    return pod ? pod.name : strings.t("card.removedPod").arg(id);
   }
 
   // Keep the keyboard cursor's row in view, scrolling the panel as the
@@ -564,6 +573,9 @@ Panel {
     root.scrollToCursor();
   }
 
+  // A page to open on, for `omarchy-shell yamz8.runpod billing`.
+  property string startPage: ""
+
   onOpenedChanged: {
     root.cursor = -1;
     root.page = "";
@@ -575,10 +587,48 @@ Panel {
     flick.contentY = 0;
     if (!root.opened)
       root.shownLabel = root.barLabel;
-    if (root.opened)
+    if (root.opened) {
       root.refresh();
+      if (root.startPage !== "")
+        root.openPage(root.startPage);
+    }
+    root.startPage = "";
   }
   Component.onCompleted: root.refresh()
+
+  // The panel answers its own IPC target, to add a way straight in to the
+  // account page:
+  //   omarchy-shell yamz8.runpod billing
+  manageIpc: false
+
+  IpcHandler {
+    target: root.ipcTarget
+
+    function open(): void {
+      root.open();
+    }
+    function close(): void {
+      root.close();
+    }
+    function show(): void {
+      root.open();
+    }
+    function hide(): void {
+      root.close();
+    }
+    function toggle(): void {
+      root.toggle();
+    }
+    function billing(): void {
+      if (root.opened) {
+        if (root.page !== "billing")
+          root.openPage("billing");
+        return;
+      }
+      root.startPage = "billing";
+      root.open();
+    }
+  }
 
   Translations {
     id: strings
@@ -714,16 +764,31 @@ Panel {
           meta: root.heroMeta
           foreground: root.foreground
           fontFamily: root.fontFamily
-          iconComponent: root.page === "" ? markIcon : backIcon
+          // The account page is the overview's other side, as GoDaddy's
+          // settings are: it keeps the mark, and the corner's settings tile
+          // turns into a cross that closes it. Pod and Deploy pages go back
+          // with an arrow instead.
+          iconComponent: root.page === "" || root.page === "billing" ? markIcon : backIcon
 
-          // One control in the corner, as the built-in panels have: the
-          // console page for what is in view.
           trailingControl: Component {
-            HeroButton {
-              glyph: root.glyphOpen
-              tooltip: strings.t("button.console")
-              fontFamily: root.fontFamily
-              onClicked: root.openUrl(root.pageUrl)
+            Row {
+              spacing: Style.space(6)
+
+              HeroButton {
+                visible: root.page !== ""
+                glyph: root.glyphOpen
+                tooltip: strings.t("button.console")
+                fontFamily: root.fontFamily
+                onClicked: root.openUrl(root.pageUrl)
+              }
+
+              HeroButton {
+                visible: root.page === "" || root.page === "billing"
+                glyph: root.page === "billing" ? root.glyphClose : root.glyphSettings
+                tooltip: root.page === "billing" ? strings.t("button.back") : strings.t("button.account")
+                fontFamily: root.fontFamily
+                onClicked: root.page === "billing" ? root.back() : root.openPage("billing")
+              }
             }
           }
         }
@@ -791,7 +856,7 @@ Panel {
               label: strings.t("stat.balance")
               value: root.summary.balance === null ? "—" : root.money(root.summary.balance)
               valueColor: !root.loaded ? root.dim : root.summary.lowBalance ? root.urgent : root.foreground
-              url: root.loaded ? root.billingUrl : ""
+              opensPage: root.loaded
             }
 
             Stat {
@@ -808,6 +873,7 @@ Panel {
               label: runway || !root.showSpent ? strings.t("stat.left") : strings.t("stat.month")
               value: runway ? root.lastingText(root.summary.hoursLeft) : root.showSpent ? root.money(root.summary.spentMonth) : "—"
               valueColor: runway ? root.levelColor(Runpod.runwayLevel(root.summary.hoursLeft, root.summary.lowBalance)) : root.showSpent ? root.foreground : root.dim
+              opensPage: !runway && root.showSpent
             }
           }
 
@@ -919,33 +985,12 @@ Panel {
             }
           }
 
-          // ── Billing ────────────────────────────────────────────────────
-          // One row, after what costs money now, as Billing follows the
-          // resources in the console's sidebar. Its page has the month by
-          // day and by pod; here it says what today cost, and the month
-          // while the headline numbers are busy with how long the balance
-          // lasts.
-          Section {
-            visible: root.showSpent
-            title: strings.t("card.billing")
-
-            Row_ {
-              id: billingRow
-
-              rowIndex: root.billingIndex
-              glyphText: root.glyphBilling
-              title: root.month ? root.monthLabel() : strings.t("card.month")
-              meta: root.summary.spentToday !== null && root.summary.spentToday > 0.005 ? strings.t("card.todayValue").arg(root.money(root.summary.spentToday)) : strings.t("card.billingHint")
-              trailing: root.summary.hoursLeft !== null && root.showSpent ? strings.t("card.monthTotal").arg(root.money(root.summary.spentMonth)) : ""
-            }
-          }
-
           // ── Deploy ─────────────────────────────────────────────────────
           // While nothing runs: the common GPUs as the console's Deploy page
           // shows them, one line each. Each opens the Deploy page, at that
           // GPU, with every other one.
           PanelSeparator {
-            visible: root.showGpus && (root.showSpent || root.showPods || root.showEndpoints || root.showVolumes)
+            visible: root.showGpus && (root.showPods || root.showEndpoints || root.showVolumes)
             foreground: root.foreground
           }
 
@@ -1144,6 +1189,41 @@ Panel {
             width: parent.width
             wrapMode: Text.Wrap
             text: strings.t("card.billingLag")
+          }
+
+          PanelSeparator {
+            foreground: root.foreground
+          }
+
+          // The plugin's own settings, as they stand, from its entry in
+          // shell.json; read here, never written.
+          Section {
+            title: strings.t("card.settings")
+
+            Column {
+              width: parent.width
+              spacing: Style.space(6)
+
+              InfoPair {
+                label: strings.t("settings.refresh")
+                value: root.refreshMinutes > 0 ? strings.tn("settings.everyMinutes", root.refreshMinutes).arg(Commons.I18n.formatNumber(root.refreshMinutes)) : strings.t("settings.off")
+              }
+
+              InfoPair {
+                label: strings.t("settings.lowBalance")
+                value: root.lowBalance > 0 ? strings.t("settings.below").arg(root.money(root.lowBalance)) : strings.t("settings.off")
+              }
+
+              InfoPair {
+                label: strings.t("settings.barLabel")
+                value: root.barMode === "Balance" ? strings.t("settings.barBalance") : root.barMode === "Icon" ? strings.t("settings.barIcon") : strings.t("settings.barRate")
+              }
+
+              InfoPair {
+                label: strings.t("settings.actions")
+                value: root.allowActions ? strings.t("settings.on") : strings.t("settings.off")
+              }
+            }
           }
         }
 
@@ -1990,15 +2070,15 @@ Panel {
     wrapMode: Text.Wrap
   }
 
-  // A headline number over its small label. With a url it opens that page,
-  // as the balance in the console's top bar opens Billing.
+  // A headline number over its small label. With opensPage it opens the
+  // account page, as the balance in the console's top bar opens Billing.
   component Stat: Item {
     id: stat
 
     property string label: ""
     property string value: ""
     property color valueColor: root.foreground
-    property string url: ""
+    property bool opensPage: false
 
     implicitHeight: statColumn.implicitHeight
 
@@ -2034,9 +2114,9 @@ Panel {
     MouseArea {
       width: statColumn.implicitWidth
       height: statColumn.implicitHeight
-      enabled: stat.url !== ""
+      enabled: stat.opensPage
       cursorShape: Qt.PointingHandCursor
-      onClicked: root.openUrl(stat.url)
+      onClicked: root.openPage("billing")
     }
   }
 

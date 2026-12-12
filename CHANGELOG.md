@@ -1,5 +1,23 @@
 # Changelog
 
+## 0.8.0 — 2026-12-13
+
+- Billing moves off the overview, behind a gear in the corner, as GoDaddy's
+  settings are and as Runpod's console keeps billing under your account.
+  The Account page holds this month (with the daily chart, the split and
+  each pod's cost) and then the plugin's settings as they stand: refresh,
+  low-balance warning, what sits beside the icon, and stop and start. The
+  gear turns into a ✕ that closes it; Esc does too.
+- `b`, a click on the balance (or on this month while idle), and
+  `omarchy-shell yamz8.runpod billing` open it as well.
+- The overview is now the headline numbers, Pods, Serverless and Storage,
+  and Deploy while nothing runs. No more "December" row to press.
+- `j` past the last row scrolls the page to its end, so everything below
+  the rows can be reached from the keyboard.
+- A pod no longer on the account is named by its id ("Removed pod ·
+  6j4x8t…"), and a pod that cost under half a cent is left out of the
+  ranking instead of showing $0.00.
+
 ## 0.7.0 — 2026-12-12
 
 - The overview follows the console's sidebar: Pods, Serverless, Storage,

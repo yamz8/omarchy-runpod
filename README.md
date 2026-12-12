@@ -1,6 +1,6 @@
 # Runpod for Omarchy
 
-![The Runpod panel's overview, idle and with two pods running (made-up account)](docs/panel.png)
+![The Runpod panel's overview, idle and with two pods running, the gear in the corner (made-up account)](docs/panel.png)
 
 Your [Runpod](https://www.runpod.io) account from the Omarchy bar.
 
@@ -16,31 +16,33 @@ Your [Runpod](https://www.runpod.io) account from the Omarchy bar.
   month's spend while nothing runs. Then, in the order of the console's
   sidebar: every pod (status, GPU, how long it has been up, price per hour,
   or for a stopped pod what its disk still costs a month), your serverless
-  endpoints, Storage (each network volume, its size, data center and
-  monthly cost), and Billing as one row: today's spend, and the month's
-  while the headline numbers show how long the balance lasts. Its page has
-  the charts. While nothing runs, Deploy lists six common GPUs
-  one line each, with the console's three-bar stock meter and its Secure
-  Cloud price; the line in hand adds Community Cloud's.
-- **Pages:** `Enter` or a click on a pod, on Billing or on a GPU opens a
-  page of its own inside the panel; `Esc` or `Backspace` (or the arrow in
-  its corner) comes back.
+  endpoints, and Storage (each network volume, its size, data center and
+  monthly cost). While nothing runs, Deploy lists six common GPUs one line
+  each, with the console's three-bar stock meter and its Secure Cloud
+  price; the line in hand adds Community Cloud's.
+- **Account:** the gear in the corner (or `b`, the balance, or
+  `omarchy-shell yamz8.runpod billing`) opens your billing and the plugin's
+  settings, as Runpod's console keeps billing under your account. The ✕ in
+  its place closes it.
+- **Pages:** `Enter` or a click on a pod or a GPU opens its page inside the
+  panel; `Esc` or `Backspace` (or the arrow in its corner) comes back.
 
-  ![The Billing, pod and Deploy pages (made-up account)](docs/pages.png)
+  ![The Account, pod and Deploy pages (made-up account)](docs/pages.png)
 
-  - **Billing:** this month, the daily average and the month at that pace
-    (from the second day of the month);
-    a taller daily chart split by kind, whose days `←`/`→` walk; the split
-    bar; and what each pod cost this month, most first.
+  - **Account:** this month, the daily average and the month at that pace
+    (from the second day of the month); a daily chart split by kind, whose
+    days `←`/`→` walk; the split bar; what each pod cost this month, most
+    first; then the plugin's settings as they stand.
   - **A pod:** its price, uptime and cost this month, its own daily chart,
     and its details (GPU, vCPU and memory, disks, data center, image, id),
     with stop or start when that is turned on.
   - **Deploy:** every GPU Runpod lists, in stock first and cheapest first,
     Secure and Community Cloud side by side.
 
-  Serverless and storage rows, the balance and the corner button open their
+  Serverless and storage rows and the open-console button open their
   console pages. **Right-click** on the bar icon refreshes.
-- **Keys** while it is open: arrows or `j`/`k` move, `Enter` opens the row,
+- **Keys** while it is open: arrows or `j`/`k` move (and past the last row,
+  scroll to the end), `Enter` opens the row, `b` opens the account page,
   `Esc` or `Backspace` goes back (and closes from the overview), `s` stops or
   starts a pod (with `allowActions`), `r` refreshes, `o` opens the console
   page for what is in view, `Tab` moves to the next panel.

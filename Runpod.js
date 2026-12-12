@@ -382,6 +382,8 @@ function monthBilling(rows, today) {
         byPod[r.id].days[d - 1] += value
       }
     }
+  // Under half a cent shows as $0.00, which says nothing; leave it out.
+  podList = podList.filter(function (p) { return p.total >= 0.005 })
   podList.sort(function (a, b) { return b.total - a.total })
   var max = 0
   for (var n = 0; n < count; n++) max = Math.max(max, days[n].total)
