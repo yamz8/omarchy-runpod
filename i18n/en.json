@@ -78,5 +78,20 @@
   "gpu.vram": "%1 GB VRAM",
   "gpu.community": "Community $%1",
   "gpu.communityOnly": "Community Cloud only",
-  "uptime.justStarted": "up <1 min"
+  "uptime.justStarted": "up <1 min",
+  "perMonth": "$%1/mo",
+  "card.storage": "STORAGE",
+  "card.storageCount": "STORAGE · %1",
+  "volume.size": "%1 GB",
+  "volume.fast": "High performance",
+  "confirm.stop": "Stop it? Enter to confirm, Esc to cancel",
+  "confirm.start": "Start it? Enter to confirm, Esc to cancel",
+  "confirm.startAt": "Start at %1? Enter to confirm",
+  "action.stopping": "Stopping…",
+  "action.starting": "Starting…",
+  "button.stop": "Stop",
+  "button.start": "Start",
+  "error.readOnly": "Your API key can only read",
+  "error.notFound": "This pod is gone",
+  "error.wrongState": "It changed meanwhile; refresh"
 }

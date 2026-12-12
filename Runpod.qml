@@ -36,10 +36,14 @@ Panel {
   readonly property string serverlessUrl: "https://console.runpod.io/serverless"
   readonly property string billingUrl: "https://console.runpod.io/user/billing"
   readonly property string deployUrl: "https://console.runpod.io/deploy"
+  readonly property string storageUrl: "https://console.runpod.io/user/storage"
 
   readonly property int refreshMinutes: Math.max(0, Math.min(120, Math.round(Number(setting("refreshMinutes", 5)) || 0)))
   readonly property int lowBalance: Math.max(0, Math.min(10000, Math.round(Number(setting("lowBalance", 5)) || 0)))
   readonly property string barMode: String(setting("barLabel", "Spend rate"))
+  // Stop and start, off unless turned on: they need an API key that may
+  // change pods, and they cost or save money.
+  readonly property bool allowActions: String(setting("allowActions", false)) === "true"
 
   readonly property color foreground: bar ? bar.foreground : Commons.Color.foreground
   readonly property color urgent: bar ? bar.urgent : Commons.Color.urgent
@@ -54,6 +58,9 @@ Panel {
   readonly property string glyphDotOff: "\u{F0766}"
   readonly property string glyphEndpoint: "\u{F0163}"
   readonly property string glyphWarning: "\u{F0026}"
+  readonly property string glyphVolume: "\u{F01BC}"
+  readonly property string glyphStop: "\u{F04DB}"
+  readonly property string glyphStart: "\u{F040A}"
 
   property var account: null
   property string errorCode: ""
@@ -62,26 +69,40 @@ Panel {
   readonly property bool loaded: root.account !== null
   readonly property var pods: root.loaded && root.summary.pods ? root.summary.pods : []
   readonly property var endpoints: root.loaded && root.summary.endpoints ? root.summary.endpoints : []
+  readonly property var volumes: root.loaded && root.summary.volumes ? root.summary.volumes : []
   readonly property bool busy: request.running
   // A list that failed to load still shows its section, to say so.
   readonly property bool podsFailed: root.loaded && root.summary.pods === null
   readonly property bool endpointsFailed: root.loaded && root.summary.endpoints === null
   readonly property bool showPods: root.pods.length > 0 || root.podsFailed
   readonly property bool showEndpoints: root.endpoints.length > 0 || root.endpointsFailed
+  readonly property bool volumesFailed: root.loaded && root.summary.volumes === null
+  readonly property bool showVolumes: root.volumes.length > 0 || root.volumesFailed
   // GPU prices help in choosing what to start, so they show while nothing
   // runs; with pods up the panel is about those instead.
   readonly property bool showSpent: root.loaded && root.summary.spentMonth !== null
   // Nothing below the headline numbers at all: say so in one line, rather
   // than end the card on a rule.
-  readonly property bool showNothing: root.loaded && !root.showSpent && !root.showPods && !root.showEndpoints && !root.showGpus
+  readonly property bool showNothing: root.loaded && !root.showSpent && !root.showPods && !root.showEndpoints && !root.showVolumes && !root.showGpus
   readonly property bool showGpus: root.loaded && root.summary.gpus.length > 0 && root.summary.runningPods === 0
 
   // The keyboard cursor over the rows, in the order they show: pods,
-  // serverless endpoints, billing, then the GPUs. -1 until an arrow key or
-  // the mouse picks one.
+  // serverless endpoints, volumes, billing, then the GPUs. -1 until an
+  // arrow key or the mouse picks one.
   property int cursor: -1
-  readonly property int billingIndex: root.showSpent ? root.pods.length + root.endpoints.length : -1
-  readonly property int gpuStart: root.pods.length + root.endpoints.length + (root.showSpent ? 1 : 0)
+  readonly property int volumeStart: root.pods.length + root.endpoints.length
+  readonly property int billingIndex: root.showSpent ? root.volumeStart + root.volumes.length : -1
+  readonly property int gpuStart: root.volumeStart + root.volumes.length + (root.showSpent ? 1 : 0)
+
+  // Stop and start. A pod's action waits in pendingId until Enter (or its
+  // button) confirms it; actionId is the pod whose action is under way, and
+  // actionErrorId the one whose last action failed, with why.
+  property string pendingId: ""
+  property string pendingAction: ""
+  property string actionId: ""
+  property string actionVerb: ""
+  property string actionError: ""
+  property string actionErrorId: ""
   readonly property int rowCount: root.gpuStart + (root.showGpus ? root.summary.gpus.length : 0)
 
   // The row item at a cursor index, to scroll it into view.
@@ -90,6 +111,8 @@ Panel {
       return podRepeater.itemAt(index);
     if (index < root.pods.length + root.endpoints.length)
       return endpointRepeater.itemAt(index - root.pods.length);
+    if (index < root.volumeStart + root.volumes.length)
+      return volumeRepeater.itemAt(index - root.volumeStart);
     if (index === root.billingIndex)
       return billingRow;
     return gpuRepeater.itemAt(index - root.gpuStart);
@@ -141,15 +164,82 @@ Panel {
       root.openUrl(root.podsUrl);
     else if (index < root.pods.length + root.endpoints.length)
       root.openUrl(root.serverlessUrl);
+    else if (index < root.volumeStart + root.volumes.length)
+      root.openUrl(root.storageUrl);
     else if (index === root.billingIndex)
       root.openUrl(root.billingUrl);
     else if (index < root.rowCount)
       root.openUrl(root.deployUrl);
   }
 
+  function perMonth(value) {
+    return strings.t("perMonth").arg(Commons.I18n.formatNumber(value, 2));
+  }
+
+  // Ask before stopping or starting a pod: the row says what will happen and
+  // waits for Enter or its button.
+  function askAction(pod) {
+    var action = root.allowActions && !actionRequest.running ? Runpod.podAction(pod) : "";
+    if (action === "")
+      return;
+    root.actionError = "";
+    root.actionErrorId = "";
+    root.pendingId = pod.id;
+    root.pendingAction = action;
+  }
+
+  function cancelAction() {
+    root.pendingId = "";
+    root.pendingAction = "";
+  }
+
+  function runAction() {
+    if (root.pendingId === "" || actionRequest.running)
+      return;
+    root.actionId = root.pendingId;
+    root.actionVerb = root.pendingAction;
+    root.cancelAction();
+    actionRequest.running = true;
+  }
+
+  function settleAction(text) {
+    var envelope = Runpod.parseEnvelope(text);
+    if (envelope.ok) {
+      // Runpod takes a few seconds to move the pod; look now and again
+      // shortly, then show what it says.
+      root.refresh();
+      followUp.restart();
+      return;
+    }
+    root.actionError = envelope.code;
+    root.actionErrorId = root.actionId;
+    root.actionId = "";
+  }
+
+  // The detail line of a pod row: what it is, or the action in hand.
+  function podMeta(pod) {
+    if (pod.id === root.pendingId)
+      return root.pendingAction === "start" && pod.costPerHr !== null ? strings.t("confirm.startAt").arg(root.perHour(pod.costPerHr)) : strings.t("confirm." + root.pendingAction);
+    if (pod.id === root.actionId)
+      return strings.t(root.actionVerb === "start" ? "action.starting" : "action.stopping");
+    if (pod.id === root.actionErrorId && root.actionError !== "")
+      return strings.t(Runpod.errorKey(root.actionError));
+    return [strings.t("status." + pod.status), pod.gpu, pod.status === "running" && pod.uptime !== null ? root.uptimeText(pod.uptime) : ""].filter(function (s) {
+      return s !== "";
+    }).join(" · ");
+  }
+
   function handleKey(event) {
     if (event.key === Qt.Key_Escape) {
-      root.close();
+      if (root.pendingId !== "")
+        root.cancelAction();
+      else
+        root.close();
+      return true;
+    }
+    if (event.key === Qt.Key_S) {
+      if (root.cursor >= 0 && root.cursor < root.pods.length)
+        root.askAction(root.pods[root.cursor]);
       return true;
     }
     if (event.key === Qt.Key_Down || event.key === Qt.Key_J) {
@@ -163,7 +253,10 @@ Panel {
       return true;
     }
     if (event.key === Qt.Key_Return || event.key === Qt.Key_Enter) {
-      root.activate(root.cursor);
+      if (root.pendingId !== "")
+        root.runAction();
+      else
+        root.activate(root.cursor);
       return true;
     }
     if (event.key === Qt.Key_Tab || event.key === Qt.Key_Backtab) {
@@ -278,6 +371,9 @@ Panel {
   onCursorChanged: {
     if (root.cursor < 0)
       return;
+    // Moving to another row drops a question that was not answered.
+    if (root.pendingId !== "" && !(root.cursor < root.pods.length && root.pods[root.cursor].id === root.pendingId))
+      root.cancelAction();
     var item = root.rowItem(root.cursor);
     if (!item)
       return;
@@ -293,6 +389,9 @@ Panel {
 
   onOpenedChanged: {
     root.cursor = -1;
+    root.cancelAction();
+    root.actionError = "";
+    root.actionErrorId = "";
     flick.contentY = 0;
     if (!root.opened)
       root.shownLabel = root.barLabel;
@@ -314,6 +413,31 @@ Panel {
     running: root.refreshMinutes > 0
     repeat: true
     onTriggered: root.refresh()
+  }
+
+  // A second look a few seconds after a stop or start, when Runpod has
+  // usually moved the pod; the row then shows its state again.
+  Timer {
+    id: followUp
+
+    interval: 6000
+    onTriggered: {
+      root.actionId = "";
+      root.refresh();
+    }
+  }
+
+  Process {
+    id: actionRequest
+
+    command: [root.helperPath, root.actionVerb, root.actionId]
+    stdout: StdioCollector {
+      waitForEnd: true
+      onStreamFinished: root.settleAction(text)
+    }
+    stderr: StdioCollector {
+      waitForEnd: true
+    }
   }
 
   Process {
@@ -364,7 +488,7 @@ Panel {
     open: root.opened
     focusTarget: pageKeys
     contentWidth: popout.fittedContentWidth(Style.space(380))
-    contentHeight: popout.fittedContentHeight(content.implicitHeight, Style.space(560))
+    contentHeight: popout.fittedContentHeight(content.implicitHeight, Style.space(680))
 
     Item {
       id: pageKeys
@@ -544,11 +668,18 @@ Panel {
               glyphText: modelData.status === "stopped" || modelData.status === "unknown" ? root.glyphDotOff : root.glyphDot
               glyphColor: root.statusColor(modelData.status)
               title: modelData.name
-              meta: [strings.t("status." + modelData.status), modelData.gpu, modelData.status === "running" && modelData.uptime !== null ? root.uptimeText(modelData.uptime) : ""].filter(function (s) {
-                return s !== "";
-              }).join(" · ")
-              metaColor: modelData.status === "error" ? root.urgent : root.dim
-              trailing: (modelData.status === "running" || modelData.status === "starting") && modelData.costPerHr !== null ? root.perHour(modelData.costPerHr) : ""
+              meta: root.podMeta(modelData)
+              metaColor: modelData.status === "error" || (modelData.id === root.actionErrorId && root.actionError !== "") ? root.urgent : modelData.id === root.pendingId ? root.foreground : root.dim
+              trailing: (modelData.status === "running" || modelData.status === "starting") && modelData.costPerHr !== null ? root.perHour(modelData.costPerHr) : modelData.storageMonthly !== null ? root.perMonth(modelData.storageMonthly) : ""
+              trailingColor: modelData.status === "stopped" ? root.dim : root.foreground
+              actionKind: root.allowActions && modelData.id !== root.actionId ? Runpod.podAction(modelData) : ""
+              confirming: modelData.id === root.pendingId
+              onActionClicked: {
+                if (root.pendingId === modelData.id)
+                  root.runAction();
+                else
+                  root.askAction(modelData);
+              }
             }
           }
         }
@@ -590,6 +721,51 @@ Panel {
               meta: modelData.workersMin !== null && modelData.workersMax !== null ? strings.t("card.workers").arg(Commons.I18n.formatNumber(modelData.workersMin)).arg(Commons.I18n.formatNumber(modelData.workersMax)) : ""
               metaColor: root.dim
               trailing: ""
+            }
+          }
+        }
+
+        // ── Storage ──────────────────────────────────────────────────────
+        // Network volumes, which cost money whether or not anything uses
+        // them; each opens the console's Storage page.
+        PanelSectionHeader {
+          visible: root.showVolumes
+          text: root.volumes.length > 0 ? strings.t("card.storageCount").arg(Commons.I18n.formatNumber(root.volumes.length)) : strings.t("card.storage")
+          foreground: root.foreground
+          fontFamily: root.fontFamily
+        }
+
+        EmptyLine {
+          visible: root.volumesFailed
+          text: strings.t("card.listFailed")
+        }
+
+        Column {
+          id: volumeColumn
+
+          width: parent.width
+          visible: root.volumes.length > 0
+          spacing: Style.space(2)
+
+          Repeater {
+            id: volumeRepeater
+
+            model: root.volumes
+
+            Row_ {
+              required property var modelData
+              required property int index
+
+              width: volumeColumn.width
+              rowIndex: root.volumeStart + index
+              glyphText: root.glyphVolume
+              glyphColor: root.foreground
+              title: modelData.name
+              meta: [modelData.size !== null ? strings.t("volume.size").arg(Commons.I18n.formatNumber(modelData.size)) : "", modelData.dataCenter, modelData.highPerformance ? strings.t("volume.fast") : ""].filter(function (s) {
+                return s !== "";
+              }).join(" · ")
+              metaColor: root.dim
+              trailing: modelData.monthly !== null ? root.perMonth(modelData.monthly) : ""
             }
           }
         }
@@ -809,18 +985,32 @@ Panel {
     property string meta: ""
     property color metaColor: root.dim
     property string trailing: ""
+    property color trailingColor: root.foreground
+    // "stop" or "start" when the row offers that action; confirming while it
+    // waits for a yes.
+    property string actionKind: ""
+    property bool confirming: false
+
+    signal actionClicked
 
     implicitHeight: rowBody.implicitHeight + Style.space(12)
     hasCursor: root.cursor === row.rowIndex
     foreground: root.foreground
 
+    // Hover follows the pointer over the action button too, so the cursor
+    // stays on the row while it is pressed.
+    HoverHandler {
+      cursorShape: Qt.PointingHandCursor
+      onHoveredChanged: {
+        if (hovered)
+          root.cursor = row.rowIndex;
+        else if (root.cursor === row.rowIndex)
+          root.cursor = -1;
+      }
+    }
+
     MouseArea {
       anchors.fill: parent
-      hoverEnabled: true
-      cursorShape: Qt.PointingHandCursor
-      onEntered: root.cursor = row.rowIndex
-      onExited: if (root.cursor === row.rowIndex)
-        root.cursor = -1
       onClicked: root.activate(row.rowIndex)
     }
 
@@ -834,8 +1024,11 @@ Panel {
       anchors.rightMargin: Style.space(10)
       spacing: Style.space(10)
 
+      // A fixed-width glyph column, so names line up whichever icon a row has.
       Text {
         Layout.alignment: Qt.AlignVCenter
+        Layout.preferredWidth: Style.space(14)
+        horizontalAlignment: Text.AlignHCenter
         textFormat: Text.PlainText
         text: row.glyphText
         color: row.glyphColor
@@ -871,12 +1064,45 @@ Panel {
 
       Text {
         Layout.alignment: Qt.AlignVCenter
-        visible: row.trailing !== ""
+        visible: row.trailing !== "" && !row.confirming
         textFormat: Text.PlainText
         text: row.trailing
-        color: root.foreground
+        color: row.trailingColor
         font.family: root.fontFamily
         font.pixelSize: Style.font.bodySmall
+      }
+
+      // Stop or start: a glyph while the row has the cursor, the word itself
+      // while it waits for a yes, so a second click confirms.
+      Rectangle {
+        Layout.alignment: Qt.AlignVCenter
+        visible: row.actionKind !== "" && (row.hasCursor || row.confirming)
+        implicitWidth: actionLabel.implicitWidth + Style.space(12)
+        implicitHeight: actionLabel.implicitHeight + Style.space(6)
+        radius: Style.space(4)
+        color: actionArea.containsMouse || row.confirming ? Util.alpha(root.foreground, 0.12) : "transparent"
+        border.width: 1
+        border.color: Util.alpha(row.actionKind === "stop" && row.confirming ? root.urgent : root.foreground, 0.35)
+
+        Text {
+          id: actionLabel
+
+          anchors.centerIn: parent
+          textFormat: Text.PlainText
+          text: row.confirming ? strings.t("button." + row.actionKind) : (row.actionKind === "stop" ? root.glyphStop : root.glyphStart)
+          color: row.actionKind === "stop" && row.confirming ? root.urgent : root.foreground
+          font.family: root.fontFamily
+          font.pixelSize: Style.font.caption
+        }
+
+        MouseArea {
+          id: actionArea
+
+          anchors.fill: parent
+          hoverEnabled: true
+          cursorShape: Qt.PointingHandCursor
+          onClicked: row.actionClicked()
+        }
       }
     }
   }

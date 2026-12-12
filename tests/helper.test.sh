@@ -15,7 +15,14 @@ cat >"$work/bin/runpodctl" <<'FAKE'
 echo "$* | nocheck=${RUNPOD_NO_UPDATE_CHECK:-}" >>"$FAKE_DIR/calls"
 case "$1" in
 user) name=user ;;
-pod) [[ $2 == get ]] && name=pod-get-$3 || name=pods ;;
+pod)
+  case "$2" in
+  get) name=pod-get-$3 ;;
+  stop | start) name=pod-$2-$3 ;;
+  *) name=pods ;;
+  esac
+  ;;
+network-volume) name=volumes ;;
 serverless) name=endpoints ;;
 billing) name=bill-$2 ;;
 gpu) name=gpus ;;
@@ -42,6 +49,7 @@ reset() {
   printf '%s' '{"clientBalance":12.5,"currentSpendPerHr":0.69,"email":"someone@example.com","id":"user_x","spendLimit":80}' >"$work/user"
   printf '%s' '[{"id":"p1","name":"train","runtimeStatus":"running","costPerHr":0.69}]' >"$work/pods"
   printf '%s' '[{"id":"e1","name":"whisper","workersMin":0,"workersMax":3}]' >"$work/endpoints"
+  printf '%s' '[{"id":"v1","name":"models","size":100,"dataCenterId":"EU-RO-1","type":"STANDARD","extra":"dropped"}]' >"$work/volumes"
   today=$(date -u +%Y-%m-%d)
   printf '%s' '[{"podId":"p1","startTime":"2000-01-02T00:00:00Z","totalAmount":2},{"podId":"p1","startTime":"'"$today"'T00:00:00Z","totalAmount":0.5}]' >"$work/bill-pods"
   printf '%s' '[]' >"$work/bill-serverless"
@@ -57,11 +65,12 @@ check "pods pass through" "$(jq -c '.data.pods[0].name' <<<"$out")" '"train"'
 check "endpoints pass through" "$(jq -c '.data.endpoints | length' <<<"$out")" 1
 check "email and id are dropped" "$(grep -c 'someone@example.com\|user_x' <<<"$out")" 0
 check "user is read first" "$(head -n 1 "$work/calls" | cut -d'|' -f1)" "user -o json "
-check "only read commands run" "$(cut -d' ' -f1-2 "$work/calls" | sort | tr '\n' ';')" "billing network-volume;billing pods;billing serverless;gpu list;pod list;serverless list;user -o;"
+check "only read commands run" "$(cut -d' ' -f1-2 "$work/calls" | sort | tr '\n' ';')" "billing network-volume;billing pods;billing serverless;gpu list;network-volume list;pod list;serverless list;user -o;"
 check "billing asks from the 1st of the month" "$(grep -c -- "--start-time $(date -u +%Y-%m-01)T00:00:00Z --end-time" "$work/calls")" 3
 check "month spend adds every kind" "$(jq -c '[.data.spentMonth, .data.monthPods, .data.monthServerless, .data.monthStorage]' <<<"$out")" '[2.75,2.5,0,0.25]'
 check "today counts only today's buckets" "$(jq -c .data.spentToday <<<"$out")" 0.5
 check "gpus keep only what the card shows" "$(jq -c '.data.gpus[0] | keys' <<<"$out")" '["available","communityPricePerHr","displayName","gpuId","memoryInGb","securePricePerHr","stockStatus"]' 
+check "volumes keep what the card shows, data center under one name" "$(jq -c '.data.volumes[0]' <<<"$out")" '{"id":"v1","name":"models","size":100,"dataCenter":"EU-RO-1","type":"STANDARD"}'
 check "update check is off" "$(grep -vc 'nocheck=1' "$work/calls")" 0
 
 reset
@@ -114,7 +123,34 @@ out=$("$here/bin/runpod" summary)
 check "a failed pod read keeps the list's answer" "$(jq -c '[.data.balance, .data.pods[0].runtimeStatus]' <<<"$out")" '[12.5,"initializing"]'
 
 reset
-check "unknown command is refused" "$("$here/bin/runpod" start p1 | jq -r .error.code)" USAGE
+printf '%s' '{"id":"p1","desiredStatus":"RUNNING"}' >"$work/pod-get-p1"
+printf '%s' '{"id":"p1","desiredStatus":"EXITED"}' >"$work/pod-stop-p1"
+out=$("$here/bin/runpod" stop p1)
+check "stop runs for a running pod" "$(jq -c .data <<<"$out")" '{"id":"p1","action":"stop"}'
+check "stop reads the pod first, then stops only it" "$(cut -d'|' -f1 "$work/calls" | tr '\n' ';')" "pod get p1 -o json ;pod stop p1 -o json ;"
+
+reset
+printf '%s' '{"id":"p1","desiredStatus":"EXITED"}' >"$work/pod-get-p1"
+out=$("$here/bin/runpod" stop p1)
+check "a pod already stopped is not stopped again" "$(jq -r .error.code <<<"$out")" WRONG_STATE
+check "and nothing is sent" "$(grep -c '^pod stop' "$work/calls")" 0
+
+reset
+printf '%s' '{"id":"p1","desiredStatus":"EXITED"}' >"$work/pod-get-p1"
+printf '%s' '{"error":"failed to start pod: this token does not grant pods:write","code":"forbidden","status":403}' >"$work/pod-start-p1.err"
+check "a read-only key says so" "$("$here/bin/runpod" start p1 | jq -r .error.code)" READ_ONLY
+
+reset
+printf '%s' '{"error":"failed to get pod: pod not found","code":"not_found","status":404}' >"$work/pod-get-gone1.err"
+check "a pod that is gone says so" "$("$here/bin/runpod" stop gone1 | jq -r .error.code)" NOT_FOUND
+
+reset
+check "an id that is not Runpod's shape is refused" "$("$here/bin/runpod" stop 'p1;rm -rf' | jq -r .error.code)" USAGE
+check "delete is refused" "$("$here/bin/runpod" delete p1 | jq -r .error.code)" USAGE
+check "and neither runs anything" "$([[ -e $work/calls ]] && echo ran || echo none)" none
+
+reset
+check "unknown command is refused" "$("$here/bin/runpod" create p1 | jq -r .error.code)" USAGE
 check "and runs nothing" "$([[ -e $work/calls ]] && echo ran || echo none)" none
 
 PATH="/usr/bin:/bin" HOME=$work/home

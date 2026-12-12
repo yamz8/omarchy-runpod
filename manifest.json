@@ -2,10 +2,10 @@
   "schemaVersion": 1,
   "id": "yamz8.runpod",
   "name": "Runpod",
-  "version": "0.3.5",
+  "version": "0.4.0",
   "author": "yamz8",
   "license": "MIT",
-  "description": "Your Runpod account from the Omarchy bar: balance, hourly spend, pods and serverless endpoints, read-only, through Runpod's official runpodctl CLI",
+  "description": "Your Runpod account from the Omarchy bar: balance, hourly spend, pods and serverless endpoints, through Runpod's official runpodctl CLI; read-only unless you turn on stop and start",
   "kinds": ["bar-widget"],
   "entryPoints": { "barWidget": "Runpod.qml" },
   "barWidget": {
@@ -14,7 +14,7 @@
     "category": "Plugin",
     "defaultSection": "right",
     "allowMultiple": false,
-    "defaults": { "refreshMinutes": 5, "lowBalance": 5, "barLabel": "Spend rate" },
+    "defaults": { "refreshMinutes": 5, "lowBalance": 5, "barLabel": "Spend rate", "allowActions": false },
     "schema": [
       {
         "key": "refreshMinutes",
@@ -43,6 +43,13 @@
         "options": ["Spend rate", "Balance", "Icon"],
         "defaultValue": "Spend rate",
         "description": "Spend rate shows $/hr while pods run. Balance always shows it, as the console's top bar does. Icon shows the icon alone."
+      },
+      {
+        "key": "allowActions",
+        "type": "boolean",
+        "label": "Stop and start pods from the panel",
+        "defaultValue": false,
+        "description": "Adds stop and start to pod rows, each asking first. Needs an API key that may change pods; a read-only key keeps the panel read-only."
       }
     ]
   }

@@ -52,6 +52,9 @@ function parseEnvelope(text) {
 // The i18n key that explains an error code.
 function errorKey(code) {
   switch (code) {
+  case "READ_ONLY": return "error.readOnly"
+  case "NOT_FOUND": return "error.notFound"
+  case "WRONG_STATE": return "error.wrongState"
   case "NO_CLI": return "error.noCli"
   case "NO_JQ": return "error.noJq"
   case "NO_KEY": return "error.noKey"
@@ -141,7 +144,9 @@ function normalizePods(list, names) {
       gpu: gpuLabel(p, names),
       costPerHr: cost !== null && cost >= 0 ? cost : null,
       // runpodctl gives it only while the container runs.
-      uptime: amount(p.uptimeSeconds) !== null && p.uptimeSeconds >= 0 ? amount(p.uptimeSeconds) : null
+      uptime: amount(p.uptimeSeconds) !== null && p.uptimeSeconds >= 0 ? amount(p.uptimeSeconds) : null,
+      // What a stopped pod keeps paying for: its volume disk.
+      storageMonthly: stoppedDiskMonthly(p)
     })
   }
   pods.sort(function (a, b) {
@@ -169,6 +174,52 @@ function normalizeEndpoints(list) {
   }
   endpoints.sort(function (a, b) { return compareNames(a.name, b.name) })
   return endpoints
+}
+
+// Storage prices from Runpod's docs (docs.runpod.io/pods/pricing and
+// /storage/network-volumes, read 2026-12-12): a stopped pod's volume disk
+// is $0.20/GB/month and its container disk is free; a standard network
+// volume is $0.07/GB/month for the first 1 TB and $0.05 beyond. The docs
+// give no fixed rate for high-performance volumes, so none is guessed.
+var STOPPED_DISK_PER_GB = 0.20
+var VOLUME_PER_GB = 0.07
+var VOLUME_PER_GB_OVER_TB = 0.05
+
+function stoppedDiskMonthly(pod) {
+  var gb = amount(pod.volumeInGb)
+  if (podStatus(pod) !== "stopped" || gb === null || gb <= 0 || gb > 100000)
+    return null
+  return gb * STOPPED_DISK_PER_GB
+}
+
+function volumeMonthly(gb, type) {
+  if (gb === null || gb <= 0 || String(type || "STANDARD").toUpperCase() !== "STANDARD")
+    return null
+  return Math.min(gb, 1024) * VOLUME_PER_GB + Math.max(0, gb - 1024) * VOLUME_PER_GB_OVER_TB
+}
+
+function normalizeVolumes(list) {
+  if (!Array.isArray(list))
+    return null
+  var volumes = []
+  for (var i = 0; i < list.length && volumes.length < MAX_ITEMS; i++) {
+    var v = list[i]
+    if (!v || typeof v !== "object")
+      continue
+    var gb = amount(v.size)
+    gb = gb !== null && gb > 0 && gb < 1000000 ? Math.round(gb) : null
+    var type = String(v.type || "").toUpperCase()
+    volumes.push({
+      id: cleanText(v.id, 40),
+      name: cleanText(v.name) || cleanText(v.id, 40),
+      size: gb,
+      dataCenter: cleanText(v.dataCenter, 20),
+      highPerformance: type === "HIGH_PERFORMANCE",
+      monthly: volumeMonthly(gb, type || "STANDARD")
+    })
+  }
+  volumes.sort(function (a, b) { return compareNames(a.name, b.name) })
+  return volumes
 }
 
 // Hours the balance lasts at the current spend, or null when nothing is
@@ -252,6 +303,7 @@ function summarize(data, lowBalance) {
     spend = null
   var pods = normalizePods(d.pods, gpuNames(d.gpus))
   var endpoints = normalizeEndpoints(d.endpoints)
+  var volumes = normalizeVolumes(d.volumes)
   var running = 0, failed = 0
   if (pods)
     for (var i = 0; i < pods.length; i++) {
@@ -267,6 +319,7 @@ function summarize(data, lowBalance) {
     hoursLeft: hoursLeft(balance, spend),
     pods: pods,
     endpoints: endpoints,
+    volumes: volumes,
     runningPods: running,
     failedPods: failed,
     lowBalance: low,
@@ -278,4 +331,17 @@ function summarize(data, lowBalance) {
     monthStorage: amount(d.monthStorage),
     gpus: normalizeGpus(d.gpus)
   }
+}
+
+// Which action a pod row offers, if any: stop while it runs or starts,
+// start once it has stopped. Nothing for a failed or unknown pod: the
+// console is the place to sort those out.
+function podAction(pod) {
+  if (!pod || !/^[a-z0-9]{1,40}$/.test(pod.id || ""))
+    return ""
+  if (pod.status === "running" || pod.status === "starting")
+    return "stop"
+  if (pod.status === "stopped")
+    return "start"
+  return ""
 }

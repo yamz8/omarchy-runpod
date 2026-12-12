@@ -1,18 +1,25 @@
 #!/bin/bash
-# The only way the Runpod plugin talks to Runpod. It runs read-only commands
-# of Runpod's official CLI (runpodctl) and answers with one JSON object on
+# The only way the Runpod plugin talks to Runpod. It runs commands of
+# Runpod's official CLI (runpodctl) and answers with one JSON object on
 # stdout:
 #
-#   runpod summary   balance, spend per hour, pods, serverless endpoints,
-#                    this month's and today's spend, and GPU prices
+#   runpod summary      balance, spend per hour, pods, serverless endpoints,
+#                       network volumes, this month's and today's spend, and
+#                       GPU prices (read-only)
+#   runpod stop <id>    stop one running pod
+#   runpod start <id>   start one stopped pod
+#
+# Stop and start are the only commands that change anything, one pod at a
+# time, and only when the panel's allowActions setting is on and the user
+# confirmed. Nothing here creates or deletes anything.
 #
 # Success is {"data":{...}}. Failures the plugin must explain are
 # {"error":{"code":...,"message":...}}.
 #
 # runpodctl reads its API key from RUNPOD_API_KEY or ~/.runpod/config.toml
-# (written by `runpodctl doctor`). Nothing here ever writes, starts or stops
-# anything, and the account's email and id are dropped before the shell sees
-# the answer.
+# (written by `runpodctl doctor`). A read-only key is enough for summary;
+# stop and start need one that may write pods. The account's email and id
+# are dropped before the shell sees the answer.
 
 set -uo pipefail
 
@@ -58,6 +65,8 @@ explain() {
   case "$code" in
   no_credentials) fail NO_KEY "No Runpod API key is set up" 11 ;;
   unauthorized) fail UNAUTHORIZED "Runpod rejected the API key" 11 ;;
+  forbidden) fail READ_ONLY "The API key may not change pods" 15 ;;
+  not_found) fail NOT_FOUND "Runpod has no such pod" 16 ;;
   *) fail ERROR "runpodctl failed" 13 ;;
   esac
 }
@@ -75,6 +84,7 @@ summary)
   until=$(date -u -d tomorrow +%Y-%m-%dT00:00:00Z)
   { run pods pod list --all || printf 'null' >"$tmp/pods"; } &
   { run endpoints serverless list || printf 'null' >"$tmp/endpoints"; } &
+  { run volumes network-volume list || printf 'null' >"$tmp/volumes"; } &
   for kind in pods serverless network-volume; do
     { run "bill-$kind" billing "$kind" --bucket-size day --start-time "$month" --end-time "$until" || printf 'null' >"$tmp/bill-$kind"; } &
   done
@@ -103,6 +113,7 @@ summary)
     --slurpfile user "$tmp/user" \
     --slurpfile pods "$tmp/pods" \
     --slurpfile endpoints "$tmp/endpoints" \
+    --slurpfile volumes "$tmp/volumes" \
     --slurpfile billPods "$tmp/bill-pods" \
     --slurpfile billServerless "$tmp/bill-serverless" \
     --slurpfile billStorage "$tmp/bill-network-volume" \
@@ -125,6 +136,7 @@ summary)
         spendLimit: ($u.spendLimit // null),
         pods: fresh(list($pods[0])),
         endpoints: list($endpoints[0]),
+        volumes: (if ($volumes[0] | type) == "array" then [$volumes[0][0:100][] | select(type == "object") | {id, name, size, dataCenter: (.dataCenter // .dataCenterId), type}] else null end),
         spentMonth: sum($b | map(total(.))),
         spentToday: sum($b | map(day(.))),
         monthPods: total($b[0]),
@@ -134,7 +146,25 @@ summary)
           | {gpuId, displayName, memoryInGb, communityPricePerHr, securePricePerHr, stockStatus, available}] else null end)
       }}' 2>/dev/null || fail UNREADABLE "Could not read runpodctl's answer" 14
   ;;
+stop | start)
+  # One pod, by Runpod's own id, and only from the state the action is for:
+  # read it first, so a stale panel cannot stop a pod that already stopped
+  # or start one that is already up.
+  action=$1 id=${2:-}
+  [[ $# -eq 2 && $id =~ ^[a-z0-9]{1,40}$ ]] || fail USAGE "Usage: runpod stop|start <pod-id>" 2
+  run pod pod get "$id"
+  rc=$?
+  ((rc == 0)) || explain pod "$rc"
+  state=$(jq -r 'if type == "object" then .desiredStatus // "" else "" end' "$tmp/pod" 2>/dev/null)
+  want=RUNNING
+  [[ $action == start ]] && want=EXITED
+  [[ $state == "$want" ]] || fail WRONG_STATE "The pod is not in a state to $action" 17
+  run done pod "$action" "$id"
+  rc=$?
+  ((rc == 0)) || explain done "$rc"
+  jq -cn --arg id "$id" --arg action "$action" '{data: {id: $id, action: $action}}'
+  ;;
 *)
-  fail USAGE "Usage: runpod summary" 2
+  fail USAGE "Usage: runpod summary | stop <pod-id> | start <pod-id>" 2
   ;;
 esac

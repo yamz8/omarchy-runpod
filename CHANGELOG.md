@@ -1,5 +1,23 @@
 # Changelog
 
+## 0.4.0 — 2026-12-12
+
+- New Storage section: each network volume with its size, data center and
+  monthly cost, opening the console's Storage page.
+- A stopped pod shows what its volume disk still costs a month.
+  Prices are Runpod's published rates ($0.20/GB for a stopped pod's volume
+  disk, $0.07/GB for a standard volume, $0.05/GB beyond 1 TB); none is
+  guessed for high-performance volumes.
+- Stop and start, off by default (`allowActions`). `s` or a row's button
+  asks first, a start with its hourly price; Enter or a second click
+  confirms, Esc or moving away cancels. The helper re-reads the pod and acts
+  only if it is still in the state the action is for, one pod by Runpod's
+  own id. A read-only key says so in the row. Create and delete stay out.
+- The panel may grow to 680 points tall, as several built-in panels do, so
+  a volume, the GPU board or a few pods fit without scrolling.
+- Icons in rows sit in a fixed-width column, so names line up.
+- New README screenshots, from a made-up account.
+
 ## 0.3.5 — 2026-12-12
 
 - A pod up for under a minute says "up <1 min", not "up 0 min".

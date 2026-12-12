@@ -184,3 +184,48 @@ test("the bar label follows the barLabel setting", () => {
   // An unknown value, say from an older shell.json, falls back to the spend rate.
   assert.deepEqual(plain(r.barText("whatever", running)), { kind: "perHour", value: 0.16 })
 })
+
+test("network volumes get a monthly price from Runpod's published rates", () => {
+  const s = r.summarize({ volumes: [
+    { id: "v2", name: "models", size: 100, dataCenter: "EU-RO-1", type: "STANDARD" },
+    { id: "v1", name: "big", size: 2048, dataCenter: "US-KS-2" },
+    { id: "v3", name: "fast", size: 50, dataCenter: "US-TX-3", type: "HIGH_PERFORMANCE" },
+    { id: "v4", name: "<b>odd</b>", size: "x" },
+    "junk"
+  ] }, 0)
+  assert.deepEqual(plain(s.volumes.map((v) => [v.name, v.size, v.dataCenter, v.highPerformance, v.monthly === null ? null : +v.monthly.toFixed(2)])), [
+    ["<b>odd</b>", null, "", false, null],
+    ["big", 2048, "US-KS-2", false, 122.88],
+    ["fast", 50, "US-TX-3", true, null],
+    ["models", 100, "EU-RO-1", false, 7]
+  ])
+  assert.equal(r.summarize({}, 0).volumes, null)
+})
+
+test("a stopped pod's volume disk costs $0.20/GB/month; running pods and empty disks show none", () => {
+  const s = r.summarize({ pods: [
+    { id: "a", name: "kept", desiredStatus: "EXITED", runtimeStatus: "stopped", volumeInGb: 50, costPerHr: 0.24 },
+    { id: "b", name: "bare", desiredStatus: "EXITED", runtimeStatus: "stopped", volumeInGb: 0 },
+    { id: "c", name: "live", desiredStatus: "RUNNING", runtimeStatus: "running", volumeInGb: 50 }
+  ] }, 0)
+  const by = Object.fromEntries(s.pods.map((p) => [p.name, p.storageMonthly]))
+  assert.equal(by.kept, 10)
+  assert.equal(by.bare, null)
+  assert.equal(by.live, null)
+})
+
+test("a pod row offers stop while it runs, start once stopped, and nothing otherwise", () => {
+  assert.equal(r.podAction({ id: "abc123", status: "running" }), "stop")
+  assert.equal(r.podAction({ id: "abc123", status: "starting" }), "stop")
+  assert.equal(r.podAction({ id: "abc123", status: "stopped" }), "start")
+  assert.equal(r.podAction({ id: "abc123", status: "error" }), "")
+  assert.equal(r.podAction({ id: "abc123", status: "unknown" }), "")
+  assert.equal(r.podAction({ id: "BAD id", status: "running" }), "")
+  assert.equal(r.podAction(null), "")
+})
+
+test("action errors have their own explanations", () => {
+  assert.equal(r.errorKey("READ_ONLY"), "error.readOnly")
+  assert.equal(r.errorKey("NOT_FOUND"), "error.notFound")
+  assert.equal(r.errorKey("WRONG_STATE"), "error.wrongState")
+})
