@@ -9,6 +9,9 @@
 #   runpod stop <id>    stop one running pod
 #   runpod start <id>   start one stopped pod
 #
+# With a demo file in place (see below), summary serves it and stop and
+# start change nothing.
+#
 # Stop and start are the only commands that change anything, one pod at a
 # time, and only when the panel's allowActions setting is on and the user
 # confirmed. Nothing here creates or deletes anything.
@@ -37,6 +40,19 @@ fail() {
   printf '{"error":{"code":"%s","message":"%s"}}\n' "$1" "$2"
   exit "$3"
 }
+
+# Demo mode, for screenshots and recordings: when this file exists, summary
+# answers with it instead of asking Runpod, and nothing else runs. Delete the
+# file to go back to the real account. docs/demo-data.json is the one the
+# README's pictures use.
+demo=${XDG_STATE_HOME:-$HOME/.local/state}/yamz8.runpod/demo.json
+if [[ -f $demo ]]; then
+  command -v jq >/dev/null 2>&1 || fail NO_JQ "jq is not installed" 10
+  [[ ${1:-} == summary ]] || fail DEMO "Demo data: nothing was changed" 16
+  head -c "$MAX_BYTES" "$demo" | jq -ce 'select(.data | type == "object")' 2>/dev/null ||
+    fail ERROR "The demo file is not a summary" 1
+  exit 0
+fi
 
 ctl=$(command -v runpodctl 2>/dev/null || true)
 if [[ -z $ctl && -x $HOME/.local/bin/runpodctl ]]; then

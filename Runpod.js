@@ -53,6 +53,7 @@ function parseEnvelope(text) {
 function errorKey(code) {
   switch (code) {
   case "READ_ONLY": return "error.readOnly"
+  case "DEMO": return "error.demo"
   case "NOT_FOUND": return "error.notFound"
   case "WRONG_STATE": return "error.wrongState"
   case "NO_CLI": return "error.noCli"

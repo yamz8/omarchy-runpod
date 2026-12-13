@@ -34,6 +34,7 @@ chmod +x "$work/bin/runpodctl"
 ln -s "$(command -v jq)" "$work/bin/jq"
 
 export FAKE_DIR=$work HOME=$work/home PATH="$work/bin:/usr/bin:/bin"
+unset XDG_STATE_HOME
 
 failures=0
 check() {
@@ -154,6 +155,18 @@ check "and neither runs anything" "$([[ -e $work/calls ]] && echo ran || echo no
 reset
 check "unknown command is refused" "$("$here/bin/runpod" create p1 | jq -r .error.code)" USAGE
 check "and runs nothing" "$([[ -e $work/calls ]] && echo ran || echo none)" none
+
+reset
+mkdir -p "$work/home/.local/state/yamz8.runpod"
+cp "$here/docs/demo-data.json" "$work/home/.local/state/yamz8.runpod/demo.json"
+out=$("$here/bin/runpod" summary)
+check "demo mode serves the demo file" "$(jq -c .data.balance <<<"$out")" "$(jq -c .data.balance "$here/docs/demo-data.json")"
+check "and asks Runpod nothing" "$([[ -e $work/calls ]] && echo ran || echo none)" none
+check "demo mode changes nothing" "$("$here/bin/runpod" stop p1 | jq -r .error.code)" DEMO
+check "and runs nothing" "$([[ -e $work/calls ]] && echo ran || echo none)" none
+printf '{"pods":[]}' >"$work/home/.local/state/yamz8.runpod/demo.json"
+check "a demo file that is not a summary is refused" "$("$here/bin/runpod" summary | jq -r .error.code)" ERROR
+rm -r "$work/home/.local/state/yamz8.runpod"
 
 PATH="/usr/bin:/bin" HOME=$work/home
 check "no runpodctl is reported" "$("$here/bin/runpod" summary | jq -r .error.code)" NO_CLI

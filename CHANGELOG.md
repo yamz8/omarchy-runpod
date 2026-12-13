@@ -1,5 +1,16 @@
 # Changelog
 
+## 0.8.6 — 2026-12-13
+
+- Demo mode: with `~/.local/state/yamz8.runpod/demo.json` in place, the panel
+  shows that file instead of the account, asks Runpod nothing, and stop and
+  start change nothing. `docs/demo-data.json` is the made-up account the
+  pictures use, and the README says how to switch it on and off.
+- The demo account follows what Runpod features today: the newest official
+  PyTorch image (CUDA 13.2), the Hub's ComfyUI worker beside vLLM, a stopped
+  A100 SXM in EU-RO-1 where that GPU is stocked, and pod ids in Runpod's
+  shape.
+
 ## 0.8.5 — 2026-12-13
 
 - The bar shows the Runpod icon alone by default. The spend rate or the

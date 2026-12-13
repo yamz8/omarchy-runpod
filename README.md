@@ -124,6 +124,24 @@ bash tests/helper.test.sh          # uses a stand-in runpodctl, never Runpod
 omarchy agent look plugin . --set 'account={"balance":42.5,"spendPerHr":0.69,"pods":[],"endpoints":[]}'
 ```
 
+### Demo mode
+
+For screenshots and recordings, the panel can show a made-up account instead
+of yours. Copy the demo data into place and the bar switches at its next
+refresh; delete the file to go back:
+
+```bash
+mkdir -p ~/.local/state/yamz8.runpod
+cp docs/demo-data.json ~/.local/state/yamz8.runpod/demo.json   # on
+rm ~/.local/state/yamz8.runpod/demo.json                        # off
+```
+
+While the file is there, nothing asks Runpod and stop and start change
+nothing. `docs/demo-data.json` follows what Runpod features: its most deployed
+official templates (ComfyUI 4.1.0 and PyTorch on CUDA 13.2), the Hub's two
+most deployed workers (vLLM and ComfyUI), RTX 4090 and A100 SXM in EU-RO-1,
+and catalog prices, read on 13 December 2026.
+
 ## License
 
 MIT. The Runpod mark in `RunpodMark.qml` is Runpod's trademark, drawn from

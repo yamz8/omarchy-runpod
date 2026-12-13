@@ -1,0 +1,430 @@
+{
+ "data": {
+  "balance": 27.4,
+  "spendPerHr": 1.78,
+  "spentToday": 2.07,
+  "spentMonth": 46.18,
+  "monthPods": 38.61,
+  "monthServerless": 4.81,
+  "monthStorage": 2.76,
+  "pods": [
+   {
+    "id": "q3v8zk1m4tw7ra",
+    "name": "comfyui",
+    "desiredStatus": "RUNNING",
+    "runtimeStatus": "running",
+    "gpuId": "NVIDIA GeForce RTX 4090",
+    "gpuCount": 1,
+    "costPerHr": 0.89,
+    "uptimeSeconds": 2460,
+    "volumeInGb": 50,
+    "imageName": "runpod/comfyui:4.1.0-comfyuiv0.46.0-cuda13.2",
+    "dataCenterId": "EU-RO-1",
+    "containerDiskInGb": 20,
+    "vcpuCount": 16,
+    "memoryInGb": 62
+   },
+   {
+    "id": "h6c2nd9xpe4b1s",
+    "name": "llama-finetune",
+    "desiredStatus": "RUNNING",
+    "runtimeStatus": "running",
+    "gpuId": "NVIDIA GeForce RTX 4090",
+    "gpuCount": 1,
+    "costPerHr": 0.89,
+    "uptimeSeconds": 18000,
+    "volumeInGb": 100,
+    "imageName": "runpod/pytorch:3.1.0-cu1320-torch2150-ubuntu2404",
+    "dataCenterId": "EU-RO-1",
+    "containerDiskInGb": 20,
+    "vcpuCount": 16,
+    "memoryInGb": 62
+   },
+   {
+    "id": "t9k4w2yr7mf0ce",
+    "name": "eval-sweep",
+    "desiredStatus": "EXITED",
+    "runtimeStatus": "stopped",
+    "gpuId": "NVIDIA A100-SXM4-80GB",
+    "gpuCount": 1,
+    "costPerHr": 2.19,
+    "volumeInGb": 50,
+    "imageName": "runpod/pytorch:3.1.0-cu1320-torch2150-ubuntu2404",
+    "dataCenterId": "EU-RO-1",
+    "containerDiskInGb": 20,
+    "vcpuCount": 16,
+    "memoryInGb": 62
+   }
+  ],
+  "endpoints": [
+   {
+    "id": "e1",
+    "name": "worker-vllm",
+    "workersMin": 0,
+    "workersMax": 3
+   },
+   {
+    "id": "e2",
+    "name": "worker-comfyui",
+    "workersMin": 0,
+    "workersMax": 2
+   }
+  ],
+  "volumes": [
+   {
+    "id": "v1",
+    "name": "models",
+    "size": 100,
+    "dataCenter": "EU-RO-1",
+    "type": "STANDARD"
+   }
+  ],
+  "gpus": [
+   {
+    "gpuId": "NVIDIA GeForce RTX 4090",
+    "displayName": "RTX 4090",
+    "memoryInGb": 24,
+    "communityPricePerHr": 0.34,
+    "securePricePerHr": 0.89,
+    "stockStatus": "Low",
+    "available": true
+   },
+   {
+    "gpuId": "NVIDIA GeForce RTX 5090",
+    "displayName": "RTX 5090",
+    "memoryInGb": 32,
+    "communityPricePerHr": 0.69,
+    "securePricePerHr": 1.39,
+    "stockStatus": "Medium",
+    "available": true
+   },
+   {
+    "gpuId": "NVIDIA L40S",
+    "displayName": "L40S",
+    "memoryInGb": 48,
+    "communityPricePerHr": 0.79,
+    "securePricePerHr": 1.09,
+    "stockStatus": "Low",
+    "available": true
+   },
+   {
+    "gpuId": "NVIDIA A100-SXM4-80GB",
+    "displayName": "A100 SXM",
+    "memoryInGb": 80,
+    "communityPricePerHr": 1.39,
+    "securePricePerHr": 2.19,
+    "stockStatus": "Medium",
+    "available": true
+   },
+   {
+    "gpuId": "NVIDIA H100 80GB HBM3",
+    "displayName": "H100 SXM",
+    "memoryInGb": 80,
+    "communityPricePerHr": 2.69,
+    "securePricePerHr": 4.39,
+    "stockStatus": "High",
+    "available": true
+   },
+   {
+    "gpuId": "NVIDIA H200",
+    "displayName": "H200 SXM",
+    "memoryInGb": 141,
+    "communityPricePerHr": 3.59,
+    "securePricePerHr": 5.29,
+    "stockStatus": "High",
+    "available": false
+   }
+  ],
+  "today": "2026-12-12",
+  "billDays": [
+   {
+    "kind": "pods",
+    "date": "2026-12-01",
+    "id": "q3v8zk1m4tw7ra",
+    "amount": 1.2
+   },
+   {
+    "kind": "pods",
+    "date": "2026-12-01",
+    "id": "h6c2nd9xpe4b1s",
+    "amount": 0.8
+   },
+   {
+    "kind": "storage",
+    "date": "2026-12-01",
+    "id": "v1",
+    "amount": 0.23
+   },
+   {
+    "kind": "pods",
+    "date": "2026-12-02",
+    "id": "q3v8zk1m4tw7ra",
+    "amount": 0.82
+   },
+   {
+    "kind": "pods",
+    "date": "2026-12-02",
+    "id": "h6c2nd9xpe4b1s",
+    "amount": 0.54
+   },
+   {
+    "kind": "serverless",
+    "date": "2026-12-02",
+    "id": "e1",
+    "amount": 0.53
+   },
+   {
+    "kind": "storage",
+    "date": "2026-12-02",
+    "id": "v1",
+    "amount": 0.23
+   },
+   {
+    "kind": "pods",
+    "date": "2026-12-03",
+    "id": "q3v8zk1m4tw7ra",
+    "amount": 0.64
+   },
+   {
+    "kind": "pods",
+    "date": "2026-12-03",
+    "id": "h6c2nd9xpe4b1s",
+    "amount": 0.43
+   },
+   {
+    "kind": "pods",
+    "date": "2026-12-03",
+    "id": "t9k4w2yr7mf0ce",
+    "amount": 2.6
+   },
+   {
+    "kind": "serverless",
+    "date": "2026-12-03",
+    "id": "e1",
+    "amount": 0.47
+   },
+   {
+    "kind": "storage",
+    "date": "2026-12-03",
+    "id": "v1",
+    "amount": 0.23
+   },
+   {
+    "kind": "pods",
+    "date": "2026-12-04",
+    "id": "q3v8zk1m4tw7ra",
+    "amount": 1.29
+   },
+   {
+    "kind": "pods",
+    "date": "2026-12-04",
+    "id": "h6c2nd9xpe4b1s",
+    "amount": 0.86
+   },
+   {
+    "kind": "pods",
+    "date": "2026-12-04",
+    "id": "t9k4w2yr7mf0ce",
+    "amount": 2.6
+   },
+   {
+    "kind": "pods",
+    "date": "2026-12-04",
+    "id": "b5j8xa3ql6uv2n",
+    "amount": 2.1
+   },
+   {
+    "kind": "serverless",
+    "date": "2026-12-04",
+    "id": "e2",
+    "amount": 0.31
+   },
+   {
+    "kind": "storage",
+    "date": "2026-12-04",
+    "id": "v1",
+    "amount": 0.23
+   },
+   {
+    "kind": "pods",
+    "date": "2026-12-05",
+    "id": "q3v8zk1m4tw7ra",
+    "amount": 0.61
+   },
+   {
+    "kind": "pods",
+    "date": "2026-12-05",
+    "id": "h6c2nd9xpe4b1s",
+    "amount": 0.4
+   },
+   {
+    "kind": "pods",
+    "date": "2026-12-05",
+    "id": "t9k4w2yr7mf0ce",
+    "amount": 2.6
+   },
+   {
+    "kind": "storage",
+    "date": "2026-12-05",
+    "id": "v1",
+    "amount": 0.23
+   },
+   {
+    "kind": "serverless",
+    "date": "2026-12-06",
+    "id": "e2",
+    "amount": 0.58
+   },
+   {
+    "kind": "storage",
+    "date": "2026-12-06",
+    "id": "v1",
+    "amount": 0.23
+   },
+   {
+    "kind": "storage",
+    "date": "2026-12-07",
+    "id": "v1",
+    "amount": 0.23
+   },
+   {
+    "kind": "pods",
+    "date": "2026-12-08",
+    "id": "q3v8zk1m4tw7ra",
+    "amount": 1.61
+   },
+   {
+    "kind": "pods",
+    "date": "2026-12-08",
+    "id": "h6c2nd9xpe4b1s",
+    "amount": 1.07
+   },
+   {
+    "kind": "storage",
+    "date": "2026-12-08",
+    "id": "v1",
+    "amount": 0.23
+   },
+   {
+    "kind": "pods",
+    "date": "2026-12-09",
+    "id": "q3v8zk1m4tw7ra",
+    "amount": 3.64
+   },
+   {
+    "kind": "pods",
+    "date": "2026-12-09",
+    "id": "h6c2nd9xpe4b1s",
+    "amount": 2.43
+   },
+   {
+    "kind": "serverless",
+    "date": "2026-12-09",
+    "id": "e1",
+    "amount": 0.42
+   },
+   {
+    "kind": "serverless",
+    "date": "2026-12-09",
+    "id": "e2",
+    "amount": 0.44
+   },
+   {
+    "kind": "storage",
+    "date": "2026-12-09",
+    "id": "v1",
+    "amount": 0.23
+   },
+   {
+    "kind": "pods",
+    "date": "2026-12-10",
+    "id": "q3v8zk1m4tw7ra",
+    "amount": 3.68
+   },
+   {
+    "kind": "pods",
+    "date": "2026-12-10",
+    "id": "h6c2nd9xpe4b1s",
+    "amount": 2.46
+   },
+   {
+    "kind": "serverless",
+    "date": "2026-12-10",
+    "id": "e1",
+    "amount": 0.25
+   },
+   {
+    "kind": "storage",
+    "date": "2026-12-10",
+    "id": "v1",
+    "amount": 0.23
+   },
+   {
+    "kind": "pods",
+    "date": "2026-12-11",
+    "id": "q3v8zk1m4tw7ra",
+    "amount": 1.42
+   },
+   {
+    "kind": "pods",
+    "date": "2026-12-11",
+    "id": "h6c2nd9xpe4b1s",
+    "amount": 0.95
+   },
+   {
+    "kind": "pods",
+    "date": "2026-12-11",
+    "id": "t9k4w2yr7mf0ce",
+    "amount": 2.6
+   },
+   {
+    "kind": "serverless",
+    "date": "2026-12-11",
+    "id": "e1",
+    "amount": 0.61
+   },
+   {
+    "kind": "serverless",
+    "date": "2026-12-11",
+    "id": "e2",
+    "amount": 0.62
+   },
+   {
+    "kind": "storage",
+    "date": "2026-12-11",
+    "id": "v1",
+    "amount": 0.23
+   },
+   {
+    "kind": "pods",
+    "date": "2026-12-12",
+    "id": "q3v8zk1m4tw7ra",
+    "amount": 0.76
+   },
+   {
+    "kind": "pods",
+    "date": "2026-12-12",
+    "id": "h6c2nd9xpe4b1s",
+    "amount": 0.5
+   },
+   {
+    "kind": "serverless",
+    "date": "2026-12-12",
+    "id": "e1",
+    "amount": 0.31
+   },
+   {
+    "kind": "serverless",
+    "date": "2026-12-12",
+    "id": "e2",
+    "amount": 0.27
+   },
+   {
+    "kind": "storage",
+    "date": "2026-12-12",
+    "id": "v1",
+    "amount": 0.23
+   }
+  ]
+ }
+}

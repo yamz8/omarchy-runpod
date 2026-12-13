@@ -91,6 +91,7 @@
   "button.stop": "Stop",
   "button.start": "Start",
   "error.readOnly": "Your API key can only read",
+  "error.demo": "Demo data: nothing was changed",
   "error.notFound": "This pod is gone",
   "error.wrongState": "It changed meanwhile; refresh",
   "stat.month": "THIS MONTH",
