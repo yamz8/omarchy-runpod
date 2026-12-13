@@ -144,21 +144,6 @@
   },
   "duration.justStarted": "<1 min",
   "card.moreGpus": "%1 more on Deploy",
-  "page.account": "Account",
-  "button.account": "Billing and settings",
-  "card.settings": "SETTINGS",
-  "settings.refresh": "Refresh",
-  "settings.everyMinutes": {
-    "one": "Every minute",
-    "other": "Every %1 minutes"
-  },
-  "settings.off": "Off",
-  "settings.on": "On",
-  "settings.lowBalance": "Low balance warning",
-  "settings.below": "Below %1",
-  "settings.barLabel": "Beside the icon",
-  "settings.barRate": "Spend rate",
-  "settings.barBalance": "Balance",
-  "settings.barIcon": "Nothing",
-  "settings.actions": "Stop and start"
+  "page.billing": "Billing",
+  "button.billing": "Billing"
 }

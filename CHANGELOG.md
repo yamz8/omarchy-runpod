@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.8.3 — 2026-12-13
+
+- The settings section leaves the Billing page; settings stay in Omarchy's
+  own settings. With it gone the corner button is a chart that opens
+  Billing (the gear would have promised settings), and the page is called
+  Billing again.
+
 ## 0.8.2 — 2026-12-13
 
 - The Account page may grow to the screen's height, so its settings show

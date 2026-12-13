@@ -1,6 +1,6 @@
 # Runpod for Omarchy
 
-![The Runpod panel's overview, idle and with two pods running, the gear in the corner (made-up account)](docs/panel.png)
+![The Runpod panel's overview, idle and with two pods running, the Billing button in the corner (made-up account)](docs/panel.png)
 
 Your [Runpod](https://www.runpod.io) account from the Omarchy bar.
 
@@ -20,19 +20,19 @@ Your [Runpod](https://www.runpod.io) account from the Omarchy bar.
   monthly cost). While nothing runs, Deploy lists six common GPUs one line
   each, with the console's three-bar stock meter and its Secure Cloud
   price; the line in hand adds Community Cloud's.
-- **Account:** the gear in the corner (or `b`, the balance, or
-  `omarchy-shell yamz8.runpod billing`) opens your billing and the plugin's
-  settings, as Runpod's console keeps billing under your account. The ✕ in
-  its place closes it.
+- **Billing:** the chart button in the corner (or `b`, the balance, or
+  `omarchy-shell yamz8.runpod billing`) opens Billing, as Runpod's console
+  keeps it under your account rather than beside Pods. The ✕ in its place
+  closes it.
 - **Pages:** `Enter` or a click on a pod or a GPU opens its page inside the
   panel; `Esc` or `Backspace` (or the arrow in its corner) comes back.
 
-  ![The Account, pod and Deploy pages (made-up account)](docs/pages.png)
+  ![The Billing, pod and Deploy pages (made-up account)](docs/pages.png)
 
-  - **Account:** this month, the daily average and the month at that pace
+  - **Billing:** this month, the daily average and the month at that pace
     (from the second day of the month); a daily chart split by kind, whose
-    days `←`/`→` walk; the split bar; what each pod cost this month, most
-    first; then the plugin's settings as they stand.
+    days `←`/`→` walk; the split bar; and what each pod cost this month,
+    most first.
   - **A pod:** its price, uptime and cost this month, its own daily chart,
     and its details (GPU, vCPU and memory, disks, data center, image, id),
     with stop or start when that is turned on.
@@ -42,7 +42,7 @@ Your [Runpod](https://www.runpod.io) account from the Omarchy bar.
   Serverless and storage rows and the open-console button open their
   console pages. **Right-click** on the bar icon refreshes.
 - **Keys** while it is open: arrows or `j`/`k` move (and past the last row,
-  scroll to the end), `Enter` opens the row, `b` opens the account page,
+  scroll to the end), `Enter` opens the row, `b` opens Billing,
   `Esc` or `Backspace` goes back (and closes from the overview), `s` stops or
   starts a pod (with `allowActions`), `r` refreshes, `o` opens the console
   page for what is in view, `Tab` moves to the next panel.

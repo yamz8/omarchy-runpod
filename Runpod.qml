@@ -15,9 +15,9 @@ import "Runpod.js" as Runpod
 // theme's colours) and speaks the console's language. It opens on an
 // overview: balance, spend rate and how long the balance lasts, then Pods,
 // Serverless and Storage in the order of the console's sidebar, and, while
-// nothing runs, the common GPUs. The gear in the corner (or b) opens the
-// account page, as GoDaddy's opens its settings: Billing, with the month by
-// day and by pod, then the plugin's settings. Enter or a click on a pod or a
+// nothing runs, the common GPUs. The chart button in the corner (or b) opens the
+// Billing page, as GoDaddy's corner opens its settings: the month by day
+// and by pod. Enter or a click on a pod or a
 // GPU opens a page of its own; Esc or Backspace comes back. Serverless and
 // storage rows open their console pages.
 //
@@ -83,7 +83,7 @@ Panel {
   readonly property string glyphVolume: "\u{F01BC}"
   readonly property string glyphStop: "\u{F04DB}"
   readonly property string glyphStart: "\u{F040A}"
-  readonly property string glyphSettings: "\u{F0493}"
+  readonly property string glyphBilling: "\u{F0128}"
   readonly property string glyphClose: "\u{F0156}"
   readonly property string glyphBack: Commons.I18n.rightToLeft ? "\u{F0054}" : "\u{F004D}"
   readonly property string glyphMore: Commons.I18n.rightToLeft ? "\u{F0141}" : "\u{F0142}"
@@ -410,7 +410,7 @@ Panel {
     }
     if (event.key === Qt.Key_Down || event.key === Qt.Key_J) {
       // Past the last row the page scrolls on to its end, so what sits
-      // below the rows (the account page's settings) is in reach too.
+      // below the rows (the last of a long page) is in reach too.
       if (root.rowCount > 0 && root.cursor < root.rowCount - 1)
         root.cursor = root.cursor + 1;
       else
@@ -486,9 +486,9 @@ Panel {
     return strings.t("hero.updated").arg(root.timeLabel(root.loadedAt));
   }
 
-  readonly property string heroTitle: root.page === "billing" ? strings.t("page.account") : root.page === "deploy" ? strings.t("page.deploy") : root.page === "pod" ? (root.pagePod ? root.pagePod.name : root.pageId) : strings.t("hero.title")
+  readonly property string heroTitle: root.page === "billing" ? strings.t("page.billing") : root.page === "deploy" ? strings.t("page.deploy") : root.page === "pod" ? (root.pagePod ? root.pagePod.name : root.pageId) : strings.t("hero.title")
   readonly property string heroMeta: {
-    // The account page keeps the overview's line, so the header holds still
+    // The Billing page keeps the overview's line, so the header holds still
     // as the corner button flips between them.
     if (root.page === "billing")
       return root.overviewMeta;
@@ -597,7 +597,7 @@ Panel {
   Component.onCompleted: root.refresh()
 
   // The panel answers its own IPC target, to add a way straight in to the
-  // account page:
+  // Billing page:
   //   omarchy-shell yamz8.runpod billing
   manageIpc: false
 
@@ -718,8 +718,8 @@ Panel {
     open: root.opened
     focusTarget: pageKeys
     contentWidth: popout.fittedContentWidth(Style.space(380))
-    // Lists stop at a comfortable height and scroll. The account page has an
-    // end, its settings, so it may use the screen's full height to show it.
+    // Lists stop at a comfortable height and scroll. The Billing page may
+    // use the screen's full height, so it shows whole.
     contentHeight: popout.fittedContentHeight(content.implicitHeight, root.page === "billing" ? 0 : Style.space(680))
 
     Item {
@@ -766,8 +766,8 @@ Panel {
           meta: root.heroMeta
           foreground: root.foreground
           fontFamily: root.fontFamily
-          // The account page is the overview's other side, as GoDaddy's
-          // settings are: it keeps the mark, and the corner's settings tile
+          // The Billing page is the overview's other side, as GoDaddy's
+          // settings are: it keeps the mark, and the corner's Billing tile
           // turns into a cross that closes it. Pod and Deploy pages go back
           // with an arrow instead.
           iconComponent: root.page === "" || root.page === "billing" ? markIcon : backIcon
@@ -786,8 +786,8 @@ Panel {
 
               HeroButton {
                 visible: root.page === "" || root.page === "billing"
-                glyph: root.page === "billing" ? root.glyphClose : root.glyphSettings
-                tooltip: root.page === "billing" ? strings.t("button.back") : strings.t("button.account")
+                glyph: root.page === "billing" ? root.glyphClose : root.glyphBilling
+                tooltip: root.page === "billing" ? strings.t("button.back") : strings.t("button.billing")
                 fontFamily: root.fontFamily
                 onClicked: root.page === "billing" ? root.back() : root.openPage("billing")
               }
@@ -1187,37 +1187,6 @@ Panel {
           EmptyLine {
             visible: root.showSpent && root.summary.spentMonth <= 0.005
             text: strings.t("card.noSpend")
-          }
-
-          // The plugin's own settings, as they stand, from its entry in
-          // shell.json; read here, never written.
-          Section {
-            title: strings.t("card.settings")
-
-            Column {
-              width: parent.width
-              spacing: Style.space(6)
-
-              InfoPair {
-                label: strings.t("settings.refresh")
-                value: root.refreshMinutes > 0 ? strings.tn("settings.everyMinutes", root.refreshMinutes).arg(Commons.I18n.formatNumber(root.refreshMinutes)) : strings.t("settings.off")
-              }
-
-              InfoPair {
-                label: strings.t("settings.lowBalance")
-                value: root.lowBalance > 0 ? strings.t("settings.below").arg(root.money(root.lowBalance)) : strings.t("settings.off")
-              }
-
-              InfoPair {
-                label: strings.t("settings.barLabel")
-                value: root.barMode === "Balance" ? strings.t("settings.barBalance") : root.barMode === "Icon" ? strings.t("settings.barIcon") : strings.t("settings.barRate")
-              }
-
-              InfoPair {
-                label: strings.t("settings.actions")
-                value: root.allowActions ? strings.t("settings.on") : strings.t("settings.off")
-              }
-            }
           }
         }
 
@@ -2065,7 +2034,7 @@ Panel {
   }
 
   // A headline number over its small label. With opensPage it opens the
-  // account page, as the balance in the console's top bar opens Billing.
+  // Billing page, as the balance in the console's top bar opens Billing.
   component Stat: Item {
     id: stat
 
