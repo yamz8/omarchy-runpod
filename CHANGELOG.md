@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.8.5 — 2026-12-13
+
+- Network volumes are priced from Runpod's data-center catalog: $0.09/GB a
+  month on standard storage (it was $0.07 from the docs) and $0.14 on
+  high-performance, which had no price before. The catalog is flat at any
+  size, so the cheaper rate past 1 TB is gone.
+- The demo and screenshots use pods, images, GPUs and prices that match
+  Runpod's live catalog: RTX 4090 pods at $0.89/hr (Secure), the official
+  ComfyUI and PyTorch images, and the vLLM worker for serverless.
+
 ## 0.8.4 — 2026-12-13
 
 - While the panel is open, the bar's open-panel line sits under the Runpod

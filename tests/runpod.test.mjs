@@ -185,7 +185,7 @@ test("the bar label follows the barLabel setting", () => {
   assert.deepEqual(plain(r.barText("whatever", running)), { kind: "perHour", value: 0.16 })
 })
 
-test("network volumes get a monthly price from Runpod's published rates", () => {
+test("network volumes get a monthly price from Runpod's catalog rates", () => {
   const s = r.summarize({ volumes: [
     { id: "v2", name: "models", size: 100, dataCenter: "EU-RO-1", type: "STANDARD" },
     { id: "v1", name: "big", size: 2048, dataCenter: "US-KS-2" },
@@ -195,9 +195,9 @@ test("network volumes get a monthly price from Runpod's published rates", () => 
   ] }, 0)
   assert.deepEqual(plain(s.volumes.map((v) => [v.name, v.size, v.dataCenter, v.highPerformance, v.monthly === null ? null : +v.monthly.toFixed(2)])), [
     ["<b>odd</b>", null, "", false, null],
-    ["big", 2048, "US-KS-2", false, 122.88],
-    ["fast", 50, "US-TX-3", true, null],
-    ["models", 100, "EU-RO-1", false, 7]
+    ["big", 2048, "US-KS-2", false, 184.32],
+    ["fast", 50, "US-TX-3", true, 7],
+    ["models", 100, "EU-RO-1", false, 9]
   ])
   assert.equal(r.summarize({}, 0).volumes, null)
 })

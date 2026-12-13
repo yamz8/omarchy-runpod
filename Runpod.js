@@ -189,14 +189,14 @@ function normalizeEndpoints(list) {
   return endpoints
 }
 
-// Storage prices from Runpod's docs (docs.runpod.io/pods/pricing and
-// /storage/network-volumes, read 2026-12-12): a stopped pod's volume disk
-// is $0.20/GB/month and its container disk is free; a standard network
-// volume is $0.07/GB/month for the first 1 TB and $0.05 beyond. The docs
-// give no fixed rate for high-performance volumes, so none is guessed.
+// Storage prices from Runpod's data-center catalog (GET /v2/datacenters,
+// read 2026-12-13): every data center charges the same. A stopped pod's
+// volume disk is $0.20/GB/month (its container disk goes with it); a network
+// volume is $0.09/GB/month on standard storage and $0.14 on high-performance,
+// flat at any size. runpodctl does not return these, so they live here.
 var STOPPED_DISK_PER_GB = 0.20
-var VOLUME_PER_GB = 0.07
-var VOLUME_PER_GB_OVER_TB = 0.05
+var VOLUME_PER_GB = 0.09
+var VOLUME_FAST_PER_GB = 0.14
 
 function stoppedDiskMonthly(pod) {
   var gb = amount(pod.volumeInGb)
@@ -206,9 +206,14 @@ function stoppedDiskMonthly(pod) {
 }
 
 function volumeMonthly(gb, type) {
-  if (gb === null || gb <= 0 || String(type || "STANDARD").toUpperCase() !== "STANDARD")
+  var kind = String(type || "STANDARD").toUpperCase()
+  if (gb === null || gb <= 0)
     return null
-  return Math.min(gb, 1024) * VOLUME_PER_GB + Math.max(0, gb - 1024) * VOLUME_PER_GB_OVER_TB
+  if (kind === "STANDARD")
+    return gb * VOLUME_PER_GB
+  if (kind === "HIGH_PERFORMANCE")
+    return gb * VOLUME_FAST_PER_GB
+  return null
 }
 
 function normalizeVolumes(list) {

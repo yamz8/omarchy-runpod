@@ -62,10 +62,10 @@ its billing runs about an hour behind. The month "at this pace" is this
 month's total divided by the days so far, times the days in the month:
 arithmetic on Runpod's own numbers, not a forecast.
 
-Monthly storage costs use Runpod's published rates: $0.20/GB for a stopped
-pod's volume disk, and $0.07/GB for a standard network volume ($0.05/GB
-beyond 1 TB). High-performance volumes show no price, since Runpod lists
-none.
+Monthly storage costs use the rates in Runpod's data-center catalog, the
+same in every data center: $0.20/GB for a stopped pod's volume disk, and
+$0.09/GB for a standard network volume ($0.14/GB for high-performance).
+`runpodctl` does not return them, so they are written into the plugin.
 
 ## Stop and start
 
