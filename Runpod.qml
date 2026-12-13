@@ -1052,6 +1052,8 @@ Panel {
           Section {
             visible: root.month !== null
             title: strings.t("card.dailySpend").arg(root.monthLabel().toLocaleUpperCase())
+            // Runpod's billing days run on UTC and about an hour behind.
+            value: strings.t("card.billingLag")
 
             // The day in hand: the one under the pointer, else the one the
             // arrow keys picked, today to start with, and what it went to.
@@ -1183,16 +1185,6 @@ Panel {
           EmptyLine {
             visible: root.showSpent && root.summary.spentMonth <= 0.005
             text: strings.t("card.noSpend")
-          }
-
-          Caption {
-            width: parent.width
-            wrapMode: Text.Wrap
-            text: strings.t("card.billingLag")
-          }
-
-          PanelSeparator {
-            foreground: root.foreground
           }
 
           // The plugin's own settings, as they stand, from its entry in

@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.8.1 — 2026-12-13
+
+- A lighter end to the Account page: the note that Runpod bills in UTC and
+  about an hour behind moves up beside the daily chart's header, and the
+  rule before Settings goes, so the costs by pod lead straight into them.
+
 ## 0.8.0 — 2026-12-13
 
 - Billing moves off the overview, behind a gear in the corner, as GoDaddy's

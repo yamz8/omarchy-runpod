@@ -73,7 +73,7 @@
   },
   "stat.rate": "SPEND RATE",
   "card.billing": "BILLING",
-  "card.billingLag": "Runpod bills about an hour behind; days are in UTC.",
+  "card.billingLag": "UTC · an hour behind",
   "card.deploy": "DEPLOY",
   "gpu.community": "Community $%1",
   "gpu.communityOnly": "Community Cloud only",
