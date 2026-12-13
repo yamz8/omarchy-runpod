@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.8.4 — 2026-12-13
+
+- While the panel is open, the bar's open-panel line sits under the Runpod
+  icon alone, as it does under the icons beside it, instead of stretching
+  under the money too.
+- The README opens with a short demo, and its screenshots are retaken.
+
 ## 0.8.3 — 2026-12-13
 
 - The settings section leaves the Billing page; settings stay in Omarchy's

@@ -1,5 +1,7 @@
 # Runpod for Omarchy
 
+![A demo of the Runpod panel: the overview, a pod's page and Billing, walked from the keyboard (made-up account)](docs/demo.gif)
+
 ![The Runpod panel's overview, idle and with two pods running, the Billing button in the corner (made-up account)](docs/panel.png)
 
 Your [Runpod](https://www.runpod.io) account from the Omarchy bar.

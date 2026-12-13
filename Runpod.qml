@@ -683,6 +683,11 @@ Panel {
     }
   }
 
+  // The bar underlines a widget while its panel is open. It marks the
+  // Runpod icon alone, as it does the icons beside it, not the money too.
+  property Item barMark: null
+  readonly property Item openPanelIndicatorItem: root.barMark
+
   BarIconButton {
     id: barButton
 
@@ -694,6 +699,8 @@ Panel {
     // Runpod's mark at the bar's icon size, as GoDaddy draws its own.
     iconComponent: Component {
       Item {
+        Component.onCompleted: root.barMark = this
+
         RunpodMark {
           anchors.centerIn: parent
           size: Style.bar.iconCanvas
