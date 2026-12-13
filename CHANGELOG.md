@@ -2,6 +2,9 @@
 
 ## 0.8.5 — 2026-12-13
 
+- The bar shows the Runpod icon alone by default. The spend rate or the
+  balance beside it is now an option (`barLabel`), no longer the default.
+
 - Network volumes are priced from Runpod's data-center catalog: $0.09/GB a
   month on standard storage (it was $0.07 from the docs) and $0.14 on
   high-performance, which had no price before. The catalog is flat at any

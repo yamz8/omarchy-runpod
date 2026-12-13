@@ -14,7 +14,7 @@
     "category": "Plugin",
     "defaultSection": "right",
     "allowMultiple": false,
-    "defaults": { "refreshMinutes": 5, "lowBalance": 5, "barLabel": "Spend rate", "allowActions": false },
+    "defaults": { "refreshMinutes": 5, "lowBalance": 5, "barLabel": "Icon", "allowActions": false },
     "schema": [
       {
         "key": "refreshMinutes",
@@ -40,9 +40,9 @@
         "key": "barLabel",
         "type": "enum",
         "label": "Beside the icon",
-        "options": ["Spend rate", "Balance", "Icon"],
-        "defaultValue": "Spend rate",
-        "description": "Spend rate shows $/hr while pods run. Balance always shows it, as the console's top bar does. Icon shows the icon alone."
+        "options": ["Icon", "Spend rate", "Balance"],
+        "defaultValue": "Icon",
+        "description": "Icon shows the icon alone. Spend rate adds $/hr while pods run. Balance always adds it, as the console's top bar does."
       },
       {
         "key": "allowActions",

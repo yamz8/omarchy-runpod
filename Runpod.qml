@@ -7,8 +7,8 @@ import qs.Commons as Commons
 import qs.Ui
 import "Runpod.js" as Runpod
 
-// A Runpod account from the Omarchy bar. The icon sits on the bar, with the
-// spend rate while pods run (or the balance, or nothing, by barLabel), and it
+// A Runpod account from the Omarchy bar. The icon sits on the bar alone (or
+// with the spend rate while pods run, or the balance, by barLabel), and it
 // turns the urgent colour when the balance is low or a pod has failed.
 //
 // The panel looks like Omarchy's own (hero, rule, sections of rows, the
@@ -46,7 +46,7 @@ Panel {
 
   readonly property int refreshMinutes: Math.max(0, Math.min(120, Math.round(Number(setting("refreshMinutes", 5)) || 0)))
   readonly property int lowBalance: Math.max(0, Math.min(10000, Math.round(Number(setting("lowBalance", 5)) || 0)))
-  readonly property string barMode: String(setting("barLabel", "Spend rate"))
+  readonly property string barMode: String(setting("barLabel", "Icon"))
   // Stop and start, off unless turned on: they need an API key that may
   // change pods, and they cost or save money.
   readonly property bool allowActions: String(setting("allowActions", false)) === "true"

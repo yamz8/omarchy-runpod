@@ -6,9 +6,9 @@
 
 Your [Runpod](https://www.runpod.io) account from the Omarchy bar.
 
-- **On the bar:** the Runpod icon. While pods run it carries the spend rate
-  (`$1.38/hr`); the `barLabel` setting can show the balance instead, as the
-  console's top bar does, or the icon alone. It turns the urgent colour when
+- **On the bar:** the Runpod icon, alone. The `barLabel` setting can add the
+  spend rate while pods run (`$1.78/hr`), or the balance, as the console's
+  top bar does. It turns the urgent colour when
   the balance drops below a threshold (default $5) or a pod is in an error
   state.
 - **Click:** a panel built like Omarchy's own, in your theme's colours, that
@@ -104,7 +104,7 @@ omarchy bar put yamz8.runpod --section right
 | --- | --- | --- |
 | `refreshMinutes` | 5 | Background refresh; 0 turns it off. Opening the card always refreshes. |
 | `lowBalance` | 5 | Dollars; below this the icon turns urgent. 0 never warns. |
-| `barLabel` | Spend rate | Beside the icon: `Spend rate` while pods run, `Balance` always, or `Icon` alone. |
+| `barLabel` | Icon | Beside the icon: nothing (`Icon`), `Spend rate` while pods run, or `Balance` always. |
 | `allowActions` | false | Stop and start pods from the panel, each asking first. Needs a key that may change pods. |
 
 ## Privacy and network
