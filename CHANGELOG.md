@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.8.2 — 2026-12-13
+
+- The Account page may grow to the screen's height, so its settings show
+  whole instead of being cut at the bottom. Other pages keep their cap and
+  scroll.
+
 ## 0.8.1 — 2026-12-13
 
 - A lighter end to the Account page: the note that Runpod bills in UTC and

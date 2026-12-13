@@ -718,7 +718,9 @@ Panel {
     open: root.opened
     focusTarget: pageKeys
     contentWidth: popout.fittedContentWidth(Style.space(380))
-    contentHeight: popout.fittedContentHeight(content.implicitHeight, Style.space(680))
+    // Lists stop at a comfortable height and scroll. The account page has an
+    // end, its settings, so it may use the screen's full height to show it.
+    contentHeight: popout.fittedContentHeight(content.implicitHeight, root.page === "billing" ? 0 : Style.space(680))
 
     Item {
       id: pageKeys
