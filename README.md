@@ -153,10 +153,11 @@ rm ~/.local/state/yamz8.runpod/demo.json                        # off
 ```
 
 While the file is there, nothing asks Runpod and stop and start change
-nothing. `docs/demo-data.json` follows what Runpod features: its most deployed
-official templates (ComfyUI 4.1.0 and PyTorch on CUDA 13.2), the Hub's two
-most deployed workers (vLLM and ComfyUI), RTX 4090 and A100 SXM in EU-RO-1,
-and catalog prices, read on 13 December 2026.
+nothing. `docs/demo-data.json` is modelled on how the plugin's author uses
+Runpod: rendering animated loops and intros for Omarchy themes, in bursts
+around each render. Loop builds and sweeps ran on GPU pods (an A100 SXM, an
+L40S); Blender renders and ffmpeg encodes ran on CPU pods. Names and ids are made up; prices are Runpod's catalog
+prices, read on 14 December 2026.
 
 ## License
 

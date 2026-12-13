@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.8.10 — 2026-12-14
+
+- The demo data follows a real rendering workflow instead of a sample of
+  Runpod's featured resources: a loop sweep on an A100 and a Blender render on
+  a CPU pod running, an ffmpeg encode on a CPU pod and a loop pass on an L40S
+  stopped, and the spend of a few render days over the last 30. It has no
+  endpoints or volumes.
+
 ## 0.8.9 — 2026-12-14
 
 - The panel's separators are all the same thickness. At a fractional display
