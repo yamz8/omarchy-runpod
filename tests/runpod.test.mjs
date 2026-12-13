@@ -236,7 +236,8 @@ const rows = [
   { kind: "serverless", date: "2026-12-12", id: "e1", amount: "0.25" },
   { kind: "pods", date: "2026-12-12", id: "abc123", amount: 1 },
   { kind: "pods", date: "2026-12-12", id: "zzz999", amount: 2 },
-  // Last month, a day still to come, odd kinds, ids and amounts: all dropped.
+  // Last month (in the last 30 days, not in the month), a day still to
+  // come, odd kinds, ids and amounts: all dropped from the month.
   { kind: "pods", date: "2026-11-30", id: "abc123", amount: 5 },
   { kind: "pods", date: "2026-12-20", id: "abc123", amount: 5 },
   { kind: "gpu", date: "2026-12-02", amount: 5 },
@@ -270,6 +271,28 @@ test("each pod's month is ranked, most first, day by day", () => {
   assert.equal(pod.days[11], 1)
   assert.equal(r.podMonth(m, "nope"), null)
   assert.equal(r.podMonth(null, "abc123"), null)
+})
+
+test("the last 30 days end today, reach back over the month's start, and count every kind", () => {
+  const w = plain(r.recentBilling(rows, "2026-12-12"))
+  assert.equal(w.count, 30)
+  assert.equal(w.today, 30)
+  assert.equal(w.days.length, 30)
+  assert.equal(w.days[0].date, "2026-11-13")
+  assert.equal(w.days[0].day, 13)
+  assert.equal(w.days[29].date, "2026-12-12")
+  // November 30 is in the window; December 20 is not yet.
+  assert.equal(w.days[17].date, "2026-11-30")
+  assert.equal(w.days[17].total, 5)
+  assert.equal(w.days.some((d) => d.future), false)
+  assert.equal(w.max, 5)
+  assert.deepEqual(plain(w.pods.map((p) => [p.id, p.total])), [["abc123", 6.43], ["zzz999", 2]])
+  assert.equal(r.podMonth(w, "abc123").days[17], 5)
+  // Across a year's end, and a leap day.
+  assert.equal(r.recentBilling([], "2027-01-05").days[0].date, "2026-12-07")
+  assert.equal(r.recentBilling([], "2028-03-01").days[28].date, "2028-02-29")
+  assert.equal(r.recentBilling(rows, "2026-02-30"), null)
+  assert.equal(r.recentBilling(rows, undefined), null)
 })
 
 test("a missing or odd today gives no month", () => {

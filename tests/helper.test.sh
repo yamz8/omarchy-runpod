@@ -55,9 +55,13 @@ reset() {
   printf '%s' '[{"id":"g1","name":"datasets","createdAt":"2026-12-01T10:00:00Z","createdByUserId":"user_x"}]' >"$work/globals"
   printf '%s' '[{"id":"v1","name":"models","size":100,"dataCenterId":"EU-RO-1","type":"STANDARD","extra":"dropped"}]' >"$work/volumes"
   today=$(date -u +%Y-%m-%d)
-  printf '%s' '[{"podId":"p1","startTime":"2000-01-02T00:00:00Z","totalAmount":1.5},{"podId":"p1","startTime":"2000-01-02T00:00:00Z","totalAmount":0.5},{"podId":"p1","startTime":"'"$today"'T00:00:00Z","totalAmount":0.5}]' >"$work/bill-pods"
+  # first: the 1st of this month. before: a day of last month, which the
+  # charts draw but the month totals leave out.
+  first=$(date -u +%Y-%m-01)
+  before=$(date -u -d "$first -1 day" +%Y-%m-%d)
+  printf '%s' '[{"podId":"p1","startTime":"'"$first"'T00:00:00Z","totalAmount":1.5},{"podId":"p1","startTime":"'"$first"'T00:00:00Z","totalAmount":0.5},{"podId":"p1","startTime":"'"$today"'T00:00:00Z","totalAmount":0.5},{"podId":"p1","startTime":"'"$before"'T00:00:00Z","totalAmount":9}]' >"$work/bill-pods"
   printf '%s' '[]' >"$work/bill-serverless"
-  printf '%s' '[{"startTime":"2000-01-02T00:00:00Z","totalAmount":0.25}]' >"$work/bill-network-volume"
+  printf '%s' '[{"startTime":"'"$first"'T00:00:00Z","totalAmount":0.25}]' >"$work/bill-network-volume"
   printf '%s' '[{"displayName":"RTX 4090","gpuId":"x","memoryInGb":24,"communityPricePerHr":0.34,"securePricePerHr":0.89,"stockStatus":"Low","available":true,"dataCenterAvailability":[1,2]}]' >"$work/gpus"
 }
 
@@ -74,19 +78,23 @@ check "the endpoint template is never asked for" "$(grep -c -- --include-templat
 check "endpoints keep only what the panel shows" "$(jq -c '.data.endpoints[0] | del(.workers) | keys' <<<"$out")" '["gpuTypeIds","id","idleTimeout","locations","name","scalerType","scalerValue","workersMax","workersMin"]'
 check "workers join their endpoint, without their image" "$(jq -c '.data.endpoints[0].workers' <<<"$out")" '[{"status":"RUNNING","gpuTypeId":"NVIDIA GeForce RTX 4090","uptimeSeconds":120}]'
 check "global volumes keep id, name and date" "$(jq -c '.data.globalVolumes' <<<"$out")" '[{"id":"g1","name":"datasets","createdAt":"2026-12-01T10:00:00Z"}]'
-check "billing asks from the 1st of the month" "$(grep -c -- "--start-time $(date -u +%Y-%m-01)T00:00:00Z --end-time" "$work/calls")" 3
-check "month spend adds every kind" "$(jq -c '[.data.spentMonth, .data.monthPods, .data.monthServerless, .data.monthStorage]' <<<"$out")" '[2.75,2.5,0,0.25]'
-check "today counts only today's buckets" "$(jq -c .data.spentToday <<<"$out")" 0.5
+since=$(date -u -d '29 days ago' +%Y-%m-%d)
+[[ $since < $first ]] || since=$first
+check "billing asks from 29 days back, or the 1st if earlier" "$(grep -c -- "--start-time ${since}T00:00:00Z --end-time" "$work/calls")" 3
+# On the 1st, first and today are the same day, so its rows add up.
+if [[ $first == "$today" ]]; then wantToday=2.75 firstPods=2.5; else wantToday=0.5 firstPods=2; fi
+check "month spend adds every kind, this month only" "$(jq -c '[.data.spentMonth, .data.monthPods, .data.monthServerless, .data.monthStorage]' <<<"$out")" '[2.75,2.5,0,0.25]'
+check "today counts only today's buckets" "$(jq -c .data.spentToday <<<"$out")" "$wantToday"
 check "today is the UTC date" "$(jq -r .data.today <<<"$out")" "$today"
-check "each day's rows carry kind, date and pod, the same pod's day added up" "$(jq -c '.data.billDays' <<<"$out")" '[{"kind":"pods","date":"2000-01-02","id":"p1","amount":2},{"kind":"pods","date":"'"$today"'","id":"p1","amount":0.5},{"kind":"storage","date":"2000-01-02","id":"","amount":0.25}]'
+check "each day's rows carry kind, date and pod, the same pod's day added up, last month's too" "$(jq -c '[.data.billDays[] | select(.kind == "storage" or .amount != 0.5)]' <<<"$out")" '[{"kind":"pods","date":"'"$before"'","id":"p1","amount":9},{"kind":"pods","date":"'"$first"'","id":"p1","amount":'"$firstPods"'},{"kind":"storage","date":"'"$first"'","id":"","amount":0.25}]'
 check "gpus keep only what the card shows" "$(jq -c '.data.gpus[0] | keys' <<<"$out")" '["available","communityPricePerHr","displayName","gpuId","memoryInGb","securePricePerHr","stockStatus"]' 
 check "volumes keep what the card shows, data center under one name" "$(jq -c '.data.volumes[0]' <<<"$out")" '{"id":"v1","name":"models","size":100,"dataCenter":"EU-RO-1","type":"STANDARD"}'
 check "update check is off" "$(grep -vc 'nocheck=1' "$work/calls")" 0
 
 reset
 printf '%s' '[{"id":"p1","name":"train","runtimeStatus":"running","env":{"HF_TOKEN":"secret"},"gpu":{"id":"x","displayName":"RTX 4090","count":1,"secret":"y"}}]' >"$work/pods"
-printf '%s' '[{"serverlessId":"e1","startTime":"2000-01-02T00:00:00Z","totalAmount":0.4}]' >"$work/bill-serverless"
-printf '%s' '[{"networkVolumeId":"v1","startTime":"2000-01-02T00:00:00Z","totalAmount":0.3,"standardAmount":0,"highPerformanceAmount":0.3}]' >"$work/bill-network-volume"
+printf '%s' '[{"serverlessId":"e1","startTime":"'"$first"'T00:00:00Z","totalAmount":0.4}]' >"$work/bill-serverless"
+printf '%s' '[{"networkVolumeId":"v1","startTime":"'"$first"'T00:00:00Z","totalAmount":0.3,"standardAmount":0,"highPerformanceAmount":0.3}]' >"$work/bill-network-volume"
 printf '%s' '[{"id":"v1","name":"models","size":100,"dataCenterId":"EU-RO-1"}]' >"$work/volumes"
 printf '%s' '{"error":"boom","code":"server"}' >"$work/workers.err"
 out=$("$here/bin/runpod" summary)

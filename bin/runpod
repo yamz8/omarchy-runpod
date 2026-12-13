@@ -4,9 +4,10 @@
 # stdout:
 #
 #   runpod summary      balance, spend per hour, pods, serverless endpoints
-#                       and their workers, network and global volumes, this
-#                       month's spend by day, kind and pod, endpoint or
-#                       volume, and GPU prices (read-only)
+#                       and their workers, network and global volumes, spend
+#                       by day for the last 30 days and this month, by kind
+#                       and pod, endpoint or volume, and GPU prices
+#                       (read-only)
 #   runpod stop <id>    stop one running pod
 #   runpod start <id>   start one stopped pod
 #
@@ -95,9 +96,13 @@ summary)
   ((rc == 0)) || explain user "$rc"
   # Everything else is best-effort and runs side by side: a failure there
   # still shows the balance, and the card leaves that part out or says it
-  # could not be read. Billing comes in days from the first of this month
-  # (UTC, as Runpod buckets it) to tomorrow, which gives the month and today.
+  # could not be read. Billing comes in days (UTC, as Runpod buckets it) to
+  # tomorrow, from 29 days back or the first of this month, whichever is
+  # earlier: the last 30 days the charts draw, and the whole month the
+  # totals count.
   month=$(date -u +%Y-%m-01T00:00:00Z)
+  since=$(date -u -d '29 days ago' +%Y-%m-%dT00:00:00Z)
+  [[ $since < $month ]] || since=$month
   until=$(date -u -d tomorrow +%Y-%m-%dT00:00:00Z)
   { run pods pod list --all || printf 'null' >"$tmp/pods"; } &
   { run endpoints serverless list || printf 'null' >"$tmp/endpoints"; } &
@@ -108,7 +113,7 @@ summary)
   { run volumes network-volume list || printf 'null' >"$tmp/volumes"; } &
   { run globals global-volume list || printf 'null' >"$tmp/globals"; } &
   for kind in pods serverless network-volume; do
-    { run "bill-$kind" billing "$kind" --bucket-size day --start-time "$month" --end-time "$until" || printf 'null' >"$tmp/bill-$kind"; } &
+    { run "bill-$kind" billing "$kind" --bucket-size day --start-time "$since" --end-time "$until" || printf 'null' >"$tmp/bill-$kind"; } &
   done
   { run gpus gpu list || printf 'null' >"$tmp/gpus"; } &
   wait
@@ -132,6 +137,7 @@ summary)
   jq -cn \
     --slurpfile details "$tmp/details" \
     --arg today "$(date -u +%Y-%m-%d)" \
+    --arg thisMonth "$(date -u +%Y-%m-)" \
     --slurpfile user "$tmp/user" \
     --slurpfile pods "$tmp/pods" \
     --slurpfile endpoints "$tmp/endpoints" \
@@ -144,11 +150,12 @@ summary)
     --slurpfile gpus "$tmp/gpus" '
     def list($x): if ($x | type) == "array" then $x[0:200] else null end;
     def amt: (.totalAmount // .amount // 0) | if type == "number" then . else 0 end;
-    def total($x): if ($x | type) == "array" then ($x | map(select(type == "object") | amt) | add // 0) else null end;
+    # Month totals count this month only; the days before it are for the charts.
+    def total($x): if ($x | type) == "array" then ($x | map(select(type == "object" and ((.startTime // "") | tostring | startswith($thisMonth))) | amt) | add // 0) else null end;
     def day($x): if ($x | type) == "array" then ($x | map(select(type == "object" and ((.startTime // "") | tostring | startswith($today))) | amt) | add // 0) else null end;
     def sum($a): ($a | map(select(. != null))) as $k | if ($k | length) == 0 then null else ($k | add) end;
-    # Each day of the month per kind, with the pod, endpoint or volume it
-    # was for: what the daily chart and the cost of each pod are drawn from.
+    # Each day read, per kind, with the pod, endpoint or volume it was for:
+    # what the charts and the cost of each pod are drawn from.
     # Rows for the same day and the same thing are added up first, so the cap
     # below never drops part of what the month total counts.
     def rows($x; $kind): if ($x | type) == "array" then [$x[] | select(type == "object")

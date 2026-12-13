@@ -104,11 +104,9 @@
   "card.monthTotal": "%1 this month",
   "card.todayValue": "Today %1",
   "card.dayValue": "%1 · %2",
-  "card.dailySpend": "DAILY SPEND · %1",
   "card.byPod": "BY POD",
   "card.removedPod": "Removed pod · %1",
   "card.details": "DETAILS",
-  "card.podMonth": "THIS MONTH · %1",
   "card.noSpend": "Nothing spent this month",
   "card.gpusCount": "%1 GPUs",
   "card.secure": "SECURE",
@@ -182,5 +180,6 @@
   "detail.volumeId": "Volume ID",
   "volume.standard": "Standard",
   "volume.global": "Global volume",
-  "stat.created": "CREATED"
+  "stat.created": "CREATED",
+  "card.last30": "LAST 30 DAYS"
 }

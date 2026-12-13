@@ -487,7 +487,68 @@ function monthBilling(rows, today) {
   return { year: year, month: month, today: day, count: count, days: days, max: max, pods: podList.slice(0, 50), items: items }
 }
 
-// What one pod cost this month, day by day, or null when it cost nothing.
+// The last 30 UTC days, today last, in the same shape as monthBilling:
+// each day (with its date, "YYYY-MM-DD", and its day of the month), what
+// each pod, endpoint and volume cost, and the most any day cost. The charts
+// draw this, so they are always full; the totals stay this month's.
+var RECENT_DAYS = 30
+
+function recentBilling(rows, today) {
+  var m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(typeof today === "string" ? today : "")
+  if (!m)
+    return null
+  var end = Date.UTC(Number(m[1]), Number(m[2]) - 1, Number(m[3]))
+  if (new Date(end).toISOString().slice(0, 10) !== today)
+    return null
+  var days = [], index = {}
+  for (var i = 0; i < RECENT_DAYS; i++) {
+    var date = new Date(end - (RECENT_DAYS - 1 - i) * 86400000).toISOString().slice(0, 10)
+    index[date] = i
+    days.push({ date: date, day: Number(date.slice(8, 10)), pods: 0, serverless: 0, storage: 0, total: 0, future: false })
+  }
+  function zeros() {
+    var line = []
+    for (var z = 0; z < RECENT_DAYS; z++) line.push(0)
+    return line
+  }
+  var byPod = {}, podList = [], items = {}, total = 0
+  if (Array.isArray(rows))
+    for (var k = 0; k < rows.length && k < 5000; k++) {
+      var r = rows[k]
+      if (!r || typeof r !== "object" || KINDS.indexOf(r.kind) < 0 || typeof r.date !== "string" || !Object.prototype.hasOwnProperty.call(index, r.date))
+        continue
+      var d = index[r.date]
+      var value = amount(r.amount)
+      if (value === null || value <= 0 || value > 1000000)
+        continue
+      days[d][r.kind] += value
+      days[d].total += value
+      total += value
+      if (r.kind !== "pods" && /^[A-Za-z0-9_-]{1,40}$/.test(String(r.id))) {
+        var key = r.kind + ":" + r.id
+        if (!items[key])
+          items[key] = { id: r.id, total: 0, days: zeros() }
+        items[key].total += value
+        items[key].days[d] += value
+      }
+      if (r.kind === "pods" && /^[a-z0-9]{1,40}$/.test(String(r.id))) {
+        if (!byPod[r.id]) {
+          byPod[r.id] = { id: r.id, total: 0, days: zeros() }
+          podList.push(byPod[r.id])
+        }
+        byPod[r.id].total += value
+        byPod[r.id].days[d] += value
+      }
+    }
+  podList = podList.filter(function (p) { return p.total >= 0.005 })
+  podList.sort(function (a, b) { return b.total - a.total })
+  var max = 0
+  for (var n = 0; n < RECENT_DAYS; n++) max = Math.max(max, days[n].total)
+  return { count: RECENT_DAYS, today: RECENT_DAYS, days: days, max: max, total: total, pods: podList.slice(0, 50), items: items }
+}
+
+// What one pod cost this month (or in the last 30 days, given
+// recentBilling's answer), day by day, or null when it cost nothing.
 function podMonth(month, id) {
   if (!month)
     return null
@@ -550,6 +611,7 @@ function summarize(data, lowBalance) {
     monthServerless: amount(d.monthServerless),
     monthStorage: amount(d.monthStorage),
     month: month,
+    recent: recentBilling(d.billDays, d.today),
     // The month so far per day, and the month at that pace: Runpod's own
     // totals divided out, never a forecast of anything else.
     dailyAverage: spentMonth !== null && month ? spentMonth / month.today : null,

@@ -16,10 +16,9 @@ import "Runpod.js" as Runpod
 // overview: balance, spend rate and how long the balance lasts, then Pods,
 // Serverless and Storage in the order of the console's sidebar, and, while
 // nothing runs, the common GPUs. The chart button in the corner (or b) opens the
-// Billing page, as GoDaddy's corner opens its settings: the month by day
-// and by pod. Enter or a click on a pod or a
-// GPU opens a page of its own; Esc or Backspace comes back. Serverless and
-// storage rows open their console pages.
+// Billing page: this month's totals and each pod's, and the last 30 days by
+// day. Enter or a click on any row (a pod, an endpoint, a volume or a GPU)
+// opens a page of its own; Esc or Backspace comes back.
 //
 // Every call goes through bin/runpod. It only reads, unless allowActions is
 // on: then a pod can be stopped or started, one at a time, after a yes.
@@ -98,6 +97,8 @@ Panel {
   readonly property var endpoints: root.loaded && root.summary.endpoints ? root.summary.endpoints : []
   readonly property var volumes: root.loaded && root.summary.volumes ? root.summary.volumes : []
   readonly property var month: root.loaded ? root.summary.month : null
+  // The last 30 days, today last: what every chart draws.
+  readonly property var recent: root.loaded ? root.summary.recent : null
   readonly property bool busy: request.running
   // A list that failed to load still shows its section, to say so.
   readonly property bool podsFailed: root.loaded && root.summary.pods === null
@@ -129,10 +130,13 @@ Panel {
     return null;
   }
   readonly property var pagePodMonth: root.pagePod ? Runpod.podMonth(root.month, root.pagePod.id) : null
+  readonly property var pagePodRecent: root.pagePod ? Runpod.podMonth(root.recent, root.pagePod.id) : null
   readonly property var pageEndpoint: root.page === "endpoint" ? root.findById(root.endpoints, root.pageId) : null
   readonly property var pageVolume: root.page === "volume" ? root.findById(root.volumes, root.pageId) : null
   // This month of the endpoint or volume in view, day by day.
   readonly property var pageItemMonth: root.pageEndpoint ? Runpod.itemMonth(root.month, "serverless", root.pageEndpoint.id) : root.pageVolume ? Runpod.itemMonth(root.month, "storage", root.pageVolume.id) : null
+  // And its last 30 days, for its chart.
+  readonly property var pageItemRecent: root.pageEndpoint ? Runpod.itemMonth(root.recent, "serverless", root.pageEndpoint.id) : root.pageVolume ? Runpod.itemMonth(root.recent, "storage", root.pageVolume.id) : null
   readonly property string pageUrl: {
     if (root.page === "billing")
       return root.billingUrl;
@@ -216,19 +220,13 @@ Panel {
     return new Date(ms).toLocaleTimeString(Qt.locale(Commons.I18n.formatLocale), Locale.ShortFormat);
   }
 
-  // A day of this month ("Dec 9"), and the month's name, in the user's
-  // language. Noon UTC keeps the date the same in every time zone that
-  // matters here; Runpod's days are UTC days.
+  // A day of the charts ("Dec 9"), in the user's language. Noon UTC keeps
+  // the date the same in every time zone that matters here; Runpod's days
+  // are UTC days.
   function dayLabel(index) {
-    if (!root.month)
+    if (!root.recent || index < 0 || index >= root.recent.days.length)
       return "";
-    return new Date(Date.UTC(root.month.year, root.month.month - 1, index + 1, 12)).toLocaleDateString(Qt.locale(Commons.I18n.formatLocale), "MMM d");
-  }
-
-  function monthLabel() {
-    if (!root.month)
-      return "";
-    return new Date(Date.UTC(root.month.year, root.month.month - 1, 15, 12)).toLocaleDateString(Qt.locale(Commons.I18n.formatLocale), "MMMM");
+    return new Date(root.recent.days[index].date + "T12:00:00Z").toLocaleDateString(Qt.locale(Commons.I18n.formatLocale), "MMM d");
   }
 
   function refresh() {
@@ -256,8 +254,8 @@ Panel {
     }
     if (root.cursor >= root.rowCount)
       root.cursor = root.rowCount - 1;
-    if (root.month && (root.selectedDay < 0 || root.selectedDay >= root.month.today))
-      root.selectedDay = root.month.today - 1;
+    if (root.recent && (root.selectedDay < 0 || root.selectedDay >= root.recent.today))
+      root.selectedDay = root.recent.today - 1;
   }
 
   // Into a page, remembering where we were; back comes out again.
@@ -273,8 +271,8 @@ Panel {
     root.page = name;
     root.pageId = id || "";
     root.cursor = cursorThere === undefined ? -1 : cursorThere;
-    if (root.month)
-      root.selectedDay = root.month.today - 1;
+    if (root.recent)
+      root.selectedDay = root.recent.today - 1;
     flick.contentY = 0;
     Qt.callLater(root.scrollToCursor);
   }
@@ -454,11 +452,11 @@ Panel {
       return true;
     }
     // On the Billing page Left and Right walk the days of the chart.
-    if (root.page === "billing" && root.month && (event.key === Qt.Key_Left || event.key === Qt.Key_Right || event.key === Qt.Key_H || event.key === Qt.Key_L)) {
+    if (root.page === "billing" && root.recent && (event.key === Qt.Key_Left || event.key === Qt.Key_Right || event.key === Qt.Key_H || event.key === Qt.Key_L)) {
       var step = (event.key === Qt.Key_Left || event.key === Qt.Key_H) ? -1 : 1;
       if (Commons.I18n.rightToLeft)
         step = -step;
-      root.selectedDay = Math.max(0, Math.min(root.month.today - 1, root.selectedDay + step));
+      root.selectedDay = Math.max(0, Math.min(root.recent.today - 1, root.selectedDay + step));
       return true;
     }
     if (event.key === Qt.Key_Down || event.key === Qt.Key_J) {
@@ -1128,8 +1126,8 @@ Panel {
           }
 
           Section {
-            visible: root.month !== null
-            title: strings.t("card.dailySpend").arg(root.monthLabel().toLocaleUpperCase())
+            visible: root.recent !== null
+            title: strings.t("card.last30")
             // Runpod's billing days run on UTC and about an hour behind.
             value: strings.t("card.billingLag")
 
@@ -1140,7 +1138,7 @@ Panel {
               spacing: Style.space(8)
 
               readonly property int shown: bigBars.hovered >= 0 ? bigBars.hovered : root.selectedDay
-              readonly property var day: root.month && shown >= 0 ? root.month.days[shown] : null
+              readonly property var day: root.recent && shown >= 0 ? root.recent.days[shown] : null
 
               Text {
                 Layout.fillWidth: true
@@ -1168,16 +1166,17 @@ Panel {
               width: parent.width
               height: Style.space(96)
               stacked: true
-              days: root.month ? root.month.days : []
-              max: root.month ? root.month.max : 0
-              todayIndex: root.month ? root.month.today - 1 : -1
+              days: root.recent ? root.recent.days : []
+              max: root.recent ? root.recent.max : 0
+              todayIndex: root.recent ? root.recent.today - 1 : -1
               selected: root.selectedDay
               onPicked: function (index) {
                 root.selectedDay = index;
               }
             }
 
-            // Day numbers under the chart, a week apart, as a quiet axis.
+            // Days of the month under the chart, a week apart, as a quiet
+            // axis.
             Item {
               width: parent.width
               height: axisProbe.implicitHeight
@@ -1190,13 +1189,13 @@ Panel {
               }
 
               Repeater {
-                model: root.month ? [0, 7, 14, 21, root.month.count - 1] : []
+                model: root.recent ? [0, 7, 14, 21, root.recent.count - 1] : []
 
                 Caption {
                   required property var modelData
 
                   x: Math.max(0, Math.min(parent.width - implicitWidth, (modelData + 0.5) * bigBars.slot - implicitWidth / 2))
-                  text: Commons.I18n.formatNumber(modelData + 1)
+                  text: root.recent ? Commons.I18n.formatNumber(root.recent.days[modelData].day) : ""
                 }
               }
             }
@@ -1206,7 +1205,7 @@ Panel {
               width: parent.width
               elide: Text.ElideRight
               readonly property int shown: bigBars.hovered >= 0 ? bigBars.hovered : root.selectedDay
-              readonly property var day: root.month && shown >= 0 ? root.month.days[shown] : null
+              readonly property var day: root.recent && shown >= 0 ? root.recent.days[shown] : null
               text: {
                 if (!day)
                   return "";
@@ -1333,25 +1332,26 @@ Panel {
           }
 
           Section {
-            visible: root.pagePod !== null && root.month !== null
-            title: strings.t("card.podMonth").arg(root.monthLabel().toLocaleUpperCase())
-            value: podBars.hovered >= 0 && root.pagePodMonth ? strings.t("card.dayValue").arg(root.dayLabel(podBars.hovered)).arg(root.money(root.pagePodMonth.days[podBars.hovered])) : ""
+            visible: root.pagePod !== null && root.recent !== null
+            title: strings.t("card.last30")
+            // The 30 days' total, or the day under the pointer.
+            value: !root.pagePodRecent ? "" : podBars.hovered >= 0 ? strings.t("card.dayValue").arg(root.dayLabel(podBars.hovered)).arg(root.money(root.pagePodRecent.days[podBars.hovered])) : root.money(root.pagePodRecent.total)
 
             DayBars {
               id: podBars
 
               width: parent.width
               height: Style.space(48)
-              days: root.month ? root.month.days : []
-              series: root.pagePodMonth ? root.pagePodMonth.days : null
+              days: root.recent ? root.recent.days : []
+              series: root.pagePodRecent ? root.pagePodRecent.days : null
               max: {
                 var top = 0;
-                if (root.pagePodMonth)
-                  for (var i = 0; i < root.pagePodMonth.days.length; i++)
-                    top = Math.max(top, root.pagePodMonth.days[i]);
+                if (root.pagePodRecent)
+                  for (var i = 0; i < root.pagePodRecent.days.length; i++)
+                    top = Math.max(top, root.pagePodRecent.days[i]);
                 return top;
               }
-              todayIndex: root.month ? root.month.today - 1 : -1
+              todayIndex: root.recent ? root.recent.today - 1 : -1
             }
           }
 
@@ -1461,7 +1461,7 @@ Panel {
           }
 
           ItemMonth {
-            visible: root.pageEndpoint !== null && root.month !== null
+            visible: root.pageEndpoint !== null && root.recent !== null
           }
 
           // Each worker that is up, as the console's Workers tab lists them.
@@ -1601,7 +1601,7 @@ Panel {
           // runpodctl bills network volumes; a global volume's usage is not
           // in it yet, so its page has no month to show.
           ItemMonth {
-            visible: root.pageVolume !== null && root.pageVolume.kind === "network" && root.month !== null
+            visible: root.pageVolume !== null && root.pageVolume.kind === "network" && root.recent !== null
           }
 
           Section {
@@ -1737,27 +1737,27 @@ Panel {
 
   // A section: its header, with an optional value at the far end, over its
   // rows. Rows reach into the gutter on their own.
-  // This month of the endpoint or volume in view, a bar a day, as the pod
-  // page draws a pod's.
+  // The last 30 days of the endpoint or volume in view, a bar a day, as the
+  // pod page draws a pod's.
   component ItemMonth: Section {
-    title: strings.t("card.podMonth").arg(root.monthLabel().toLocaleUpperCase())
-    value: itemBars.hovered >= 0 && root.pageItemMonth ? strings.t("card.dayValue").arg(root.dayLabel(itemBars.hovered)).arg(root.money(root.pageItemMonth.days[itemBars.hovered])) : ""
+    title: strings.t("card.last30")
+    value: !root.pageItemRecent ? "" : itemBars.hovered >= 0 ? strings.t("card.dayValue").arg(root.dayLabel(itemBars.hovered)).arg(root.money(root.pageItemRecent.days[itemBars.hovered])) : root.money(root.pageItemRecent.total)
 
     DayBars {
       id: itemBars
 
       width: parent.width
       height: Style.space(48)
-      days: root.month ? root.month.days : []
-      series: root.pageItemMonth ? root.pageItemMonth.days : null
+      days: root.recent ? root.recent.days : []
+      series: root.pageItemRecent ? root.pageItemRecent.days : null
       max: {
         var top = 0;
-        if (root.pageItemMonth)
-          for (var i = 0; i < root.pageItemMonth.days.length; i++)
-            top = Math.max(top, root.pageItemMonth.days[i]);
+        if (root.pageItemRecent)
+          for (var i = 0; i < root.pageItemRecent.days.length; i++)
+            top = Math.max(top, root.pageItemRecent.days[i]);
         return top;
       }
-      todayIndex: root.month ? root.month.today - 1 : -1
+      todayIndex: root.recent ? root.recent.today - 1 : -1
     }
   }
 
@@ -2114,9 +2114,8 @@ Panel {
     }
   }
 
-  // This month by day, one bar per UTC day from the first to the last;
-  // days still to come are a faint tick on the baseline, and a day that cost
-  // nothing a slightly stronger one. Today is in the accent. Stacked, each
+  // One bar per UTC day; days still to come are a faint tick on the
+  // baseline, and a day that cost nothing a slightly stronger one. Today is in the accent. Stacked, each
   // bar splits into pods, serverless and storage, in kindColors. With a
   // series it draws those values (one pod's) instead of the day totals.
   // hovered is the day under the pointer; picked fires on a click.

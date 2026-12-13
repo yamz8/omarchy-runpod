@@ -1,5 +1,16 @@
 # Changelog
 
+## 0.8.8 — 2026-12-13
+
+- Every chart (Billing, a pod, an endpoint, a volume) shows the last 30 days,
+  today last, under the title LAST 30 DAYS. A calendar month's chart was
+  mostly empty early in the month. The numbers above the charts still count
+  this month, as Runpod's billing does; a pod's, endpoint's or volume's
+  chart gives its 30 days' total in its corner.
+- Billing is read from 29 days back (or the 1st of the month, if that is
+  earlier), and the month totals count this month's days only.
+- The demo data goes back to November 13, so its charts are full too.
+
 ## 0.8.7 — 2026-12-13
 
 - Serverless endpoints and volumes have pages of their own, as pods do:

@@ -169,6 +169,366 @@
   "billDays": [
    {
     "kind": "pods",
+    "date": "2026-11-13",
+    "id": "q3v8zk1m4tw7ra",
+    "amount": 1.1
+   },
+   {
+    "kind": "pods",
+    "date": "2026-11-13",
+    "id": "h6c2nd9xpe4b1s",
+    "amount": 0.7
+   },
+   {
+    "kind": "serverless",
+    "date": "2026-11-13",
+    "id": "vk3m8qz2nf5d1w",
+    "amount": 0.38
+   },
+   {
+    "kind": "storage",
+    "date": "2026-11-13",
+    "id": "n4q8w2e6r1",
+    "amount": 0.23
+   },
+   {
+    "kind": "pods",
+    "date": "2026-11-14",
+    "id": "q3v8zk1m4tw7ra",
+    "amount": 0.9
+   },
+   {
+    "kind": "pods",
+    "date": "2026-11-14",
+    "id": "h6c2nd9xpe4b1s",
+    "amount": 0.62
+   },
+   {
+    "kind": "serverless",
+    "date": "2026-11-14",
+    "id": "cf7x2pa9lr4e6h",
+    "amount": 0.29
+   },
+   {
+    "kind": "storage",
+    "date": "2026-11-14",
+    "id": "n4q8w2e6r1",
+    "amount": 0.23
+   },
+   {
+    "kind": "serverless",
+    "date": "2026-11-15",
+    "id": "cf7x2pa9lr4e6h",
+    "amount": 0.41
+   },
+   {
+    "kind": "storage",
+    "date": "2026-11-15",
+    "id": "n4q8w2e6r1",
+    "amount": 0.23
+   },
+   {
+    "kind": "storage",
+    "date": "2026-11-16",
+    "id": "n4q8w2e6r1",
+    "amount": 0.23
+   },
+   {
+    "kind": "pods",
+    "date": "2026-11-17",
+    "id": "q3v8zk1m4tw7ra",
+    "amount": 1.45
+   },
+   {
+    "kind": "pods",
+    "date": "2026-11-17",
+    "id": "h6c2nd9xpe4b1s",
+    "amount": 0.96
+   },
+   {
+    "kind": "serverless",
+    "date": "2026-11-17",
+    "id": "vk3m8qz2nf5d1w",
+    "amount": 0.52
+   },
+   {
+    "kind": "storage",
+    "date": "2026-11-17",
+    "id": "n4q8w2e6r1",
+    "amount": 0.23
+   },
+   {
+    "kind": "pods",
+    "date": "2026-11-18",
+    "id": "q3v8zk1m4tw7ra",
+    "amount": 2.1
+   },
+   {
+    "kind": "pods",
+    "date": "2026-11-18",
+    "id": "h6c2nd9xpe4b1s",
+    "amount": 1.4
+   },
+   {
+    "kind": "pods",
+    "date": "2026-11-18",
+    "id": "t9k4w2yr7mf0ce",
+    "amount": 2.6
+   },
+   {
+    "kind": "serverless",
+    "date": "2026-11-18",
+    "id": "vk3m8qz2nf5d1w",
+    "amount": 0.44
+   },
+   {
+    "kind": "storage",
+    "date": "2026-11-18",
+    "id": "n4q8w2e6r1",
+    "amount": 0.23
+   },
+   {
+    "kind": "pods",
+    "date": "2026-11-19",
+    "id": "q3v8zk1m4tw7ra",
+    "amount": 1.8
+   },
+   {
+    "kind": "pods",
+    "date": "2026-11-19",
+    "id": "h6c2nd9xpe4b1s",
+    "amount": 1.2
+   },
+   {
+    "kind": "pods",
+    "date": "2026-11-19",
+    "id": "t9k4w2yr7mf0ce",
+    "amount": 2.6
+   },
+   {
+    "kind": "pods",
+    "date": "2026-11-19",
+    "id": "b5j8xa3ql6uv2n",
+    "amount": 2.1
+   },
+   {
+    "kind": "storage",
+    "date": "2026-11-19",
+    "id": "n4q8w2e6r1",
+    "amount": 0.23
+   },
+   {
+    "kind": "pods",
+    "date": "2026-11-20",
+    "id": "q3v8zk1m4tw7ra",
+    "amount": 0.95
+   },
+   {
+    "kind": "pods",
+    "date": "2026-11-20",
+    "id": "h6c2nd9xpe4b1s",
+    "amount": 0.64
+   },
+   {
+    "kind": "pods",
+    "date": "2026-11-20",
+    "id": "b5j8xa3ql6uv2n",
+    "amount": 2.1
+   },
+   {
+    "kind": "serverless",
+    "date": "2026-11-20",
+    "id": "cf7x2pa9lr4e6h",
+    "amount": 0.35
+   },
+   {
+    "kind": "storage",
+    "date": "2026-11-20",
+    "id": "n4q8w2e6r1",
+    "amount": 0.23
+   },
+   {
+    "kind": "pods",
+    "date": "2026-11-21",
+    "id": "q3v8zk1m4tw7ra",
+    "amount": 0.7
+   },
+   {
+    "kind": "pods",
+    "date": "2026-11-21",
+    "id": "h6c2nd9xpe4b1s",
+    "amount": 0.45
+   },
+   {
+    "kind": "serverless",
+    "date": "2026-11-21",
+    "id": "vk3m8qz2nf5d1w",
+    "amount": 0.29
+   },
+   {
+    "kind": "storage",
+    "date": "2026-11-21",
+    "id": "n4q8w2e6r1",
+    "amount": 0.23
+   },
+   {
+    "kind": "serverless",
+    "date": "2026-11-22",
+    "id": "cf7x2pa9lr4e6h",
+    "amount": 0.52
+   },
+   {
+    "kind": "storage",
+    "date": "2026-11-22",
+    "id": "n4q8w2e6r1",
+    "amount": 0.23
+   },
+   {
+    "kind": "storage",
+    "date": "2026-11-23",
+    "id": "n4q8w2e6r1",
+    "amount": 0.23
+   },
+   {
+    "kind": "pods",
+    "date": "2026-11-24",
+    "id": "q3v8zk1m4tw7ra",
+    "amount": 1.3
+   },
+   {
+    "kind": "pods",
+    "date": "2026-11-24",
+    "id": "h6c2nd9xpe4b1s",
+    "amount": 0.88
+   },
+   {
+    "kind": "serverless",
+    "date": "2026-11-24",
+    "id": "vk3m8qz2nf5d1w",
+    "amount": 0.47
+   },
+   {
+    "kind": "storage",
+    "date": "2026-11-24",
+    "id": "n4q8w2e6r1",
+    "amount": 0.23
+   },
+   {
+    "kind": "pods",
+    "date": "2026-11-25",
+    "id": "q3v8zk1m4tw7ra",
+    "amount": 1.62
+   },
+   {
+    "kind": "pods",
+    "date": "2026-11-25",
+    "id": "h6c2nd9xpe4b1s",
+    "amount": 1.08
+   },
+   {
+    "kind": "pods",
+    "date": "2026-11-25",
+    "id": "t9k4w2yr7mf0ce",
+    "amount": 2.6
+   },
+   {
+    "kind": "serverless",
+    "date": "2026-11-25",
+    "id": "cf7x2pa9lr4e6h",
+    "amount": 0.33
+   },
+   {
+    "kind": "storage",
+    "date": "2026-11-25",
+    "id": "n4q8w2e6r1",
+    "amount": 0.23
+   },
+   {
+    "kind": "pods",
+    "date": "2026-11-26",
+    "id": "q3v8zk1m4tw7ra",
+    "amount": 0.85
+   },
+   {
+    "kind": "pods",
+    "date": "2026-11-26",
+    "id": "h6c2nd9xpe4b1s",
+    "amount": 0.57
+   },
+   {
+    "kind": "serverless",
+    "date": "2026-11-26",
+    "id": "vk3m8qz2nf5d1w",
+    "amount": 0.36
+   },
+   {
+    "kind": "storage",
+    "date": "2026-11-26",
+    "id": "n4q8w2e6r1",
+    "amount": 0.23
+   },
+   {
+    "kind": "pods",
+    "date": "2026-11-27",
+    "id": "q3v8zk1m4tw7ra",
+    "amount": 0.4
+   },
+   {
+    "kind": "pods",
+    "date": "2026-11-27",
+    "id": "h6c2nd9xpe4b1s",
+    "amount": 0.27
+   },
+   {
+    "kind": "storage",
+    "date": "2026-11-27",
+    "id": "n4q8w2e6r1",
+    "amount": 0.23
+   },
+   {
+    "kind": "serverless",
+    "date": "2026-11-28",
+    "id": "cf7x2pa9lr4e6h",
+    "amount": 0.48
+   },
+   {
+    "kind": "storage",
+    "date": "2026-11-28",
+    "id": "n4q8w2e6r1",
+    "amount": 0.23
+   },
+   {
+    "kind": "storage",
+    "date": "2026-11-29",
+    "id": "n4q8w2e6r1",
+    "amount": 0.23
+   },
+   {
+    "kind": "pods",
+    "date": "2026-11-30",
+    "id": "q3v8zk1m4tw7ra",
+    "amount": 1.05
+   },
+   {
+    "kind": "pods",
+    "date": "2026-11-30",
+    "id": "h6c2nd9xpe4b1s",
+    "amount": 0.7
+   },
+   {
+    "kind": "serverless",
+    "date": "2026-11-30",
+    "id": "vk3m8qz2nf5d1w",
+    "amount": 0.41
+   },
+   {
+    "kind": "storage",
+    "date": "2026-11-30",
+    "id": "n4q8w2e6r1",
+    "amount": 0.23
+   },
+   {
+    "kind": "pods",
     "date": "2026-12-01",
     "id": "q3v8zk1m4tw7ra",
     "amount": 1.2

@@ -33,19 +33,19 @@ Your [Runpod](https://www.runpod.io) account from the Omarchy bar.
   ![The Billing, pod and Deploy pages (made-up account)](docs/pages.png)
 
   - **Billing:** this month, the daily average and the month at that pace
-    (from the second day of the month); a daily chart split by kind, whose
-    days `←`/`→` walk; the split bar; and what each pod cost this month,
+    (from the second day of the month); a chart of the last 30 days split
+    by kind, whose days `←`/`→` walk; the split bar; and what each pod cost this month,
     most first.
-  - **A pod:** its price, uptime and cost this month, its own daily chart,
-    and its details (GPU, vCPU and memory, disks, data center, image, id),
+  - **A pod:** its price, uptime and cost this month, a chart of its last
+    30 days (with their total), and its details (GPU, vCPU and memory, disks, data center, image, id),
     with stop or start when that is turned on.
   - **A serverless endpoint:** workers up out of the most it may run, spend
-    today and this month, its own daily chart, each worker that is up (busy,
+    today and this month, a chart of its last 30 days, each worker that is up (busy,
     idle, starting, waiting for a GPU or unhealthy, with its GPU and
     uptime), and its details (GPUs, workers, idle timeout, scaling, data
     centers, id). Never its container settings: those carry the endpoint's
     environment variables, which the plugin does not read.
-  - **A volume:** size, monthly price and cost this month, its daily chart,
+  - **A volume:** size, monthly price and cost this month, its last 30 days,
     type, data center and id. A global volume shows when it was made; it is
     billed by use, and runpodctl's billing has no global volumes yet.
   - **Deploy:** every GPU Runpod lists, in stock first and cheapest first,
@@ -68,10 +68,13 @@ runs read commands of Runpod's official CLI: `runpodctl user`,
 since the list can trail a pod's real state), `serverless list` (and again
 with `--include-workers`; never `--include-template`), `network-volume list`,
 `global-volume list`, `gpu list`, and
-`billing pods|serverless|network-volume` for this month by day, which also
-gives each pod's, endpoint's and volume's cost, and whether a volume is
-standard or high-performance. Only the fields the panel shows are passed on. Days are Runpod's billing days, which run on UTC, and
-its billing runs about an hour behind. The month "at this pace" is this
+`billing pods|serverless|network-volume` by day, for the last 30 days and
+the whole of this month, which also gives each pod's, endpoint's and
+volume's cost, and whether a volume is standard or high-performance. Only
+the fields the panel shows are passed on. The charts show the last 30 days,
+so they are never half empty early in a month; every total still says this
+month, as Runpod's billing does. Days are Runpod's billing days, which run
+on UTC, and its billing runs about an hour behind. The month "at this pace" is this
 month's total divided by the days so far, times the days in the month:
 arithmetic on Runpod's own numbers, not a forecast.
 
