@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.8.9 — 2026-12-14
+
+- The panel's separators are all the same thickness. At a fractional display
+  scale (such as 1.25) Omarchy's one-pixel separator drew one or two device
+  pixels thick depending on where it fell, so the rule under the header could
+  look heavier than the one under the numbers. The panel now draws its own,
+  in the same colour, a whole number of device pixels thick (`RunpodRule.qml`).
+
 ## 0.8.8 — 2026-12-13
 
 - Every chart (Billing, a pod, an endpoint, a volume) shows the last 30 days,

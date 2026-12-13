@@ -871,7 +871,7 @@ Panel {
           }
         }
 
-        PanelSeparator {
+        RunpodRule {
           foreground: root.foreground
         }
 
@@ -955,7 +955,7 @@ Panel {
             }
           }
 
-          PanelSeparator {
+          RunpodRule {
             visible: root.loaded
             foreground: root.foreground
           }
@@ -1065,7 +1065,7 @@ Panel {
           // While nothing runs: the common GPUs as the console's Deploy page
           // shows them, one line each. Each opens the Deploy page, at that
           // GPU, with every other one.
-          PanelSeparator {
+          RunpodRule {
             visible: root.showGpus && (root.showPods || root.showEndpoints || root.showVolumes)
             foreground: root.foreground
           }
@@ -1121,7 +1121,7 @@ Panel {
             }
           }
 
-          PanelSeparator {
+          RunpodRule {
             foreground: root.foreground
           }
 
@@ -1304,7 +1304,7 @@ Panel {
             }
           }
 
-          PanelSeparator {
+          RunpodRule {
             visible: root.pagePod !== null
             foreground: root.foreground
           }
@@ -1455,7 +1455,7 @@ Panel {
             }
           }
 
-          PanelSeparator {
+          RunpodRule {
             visible: root.pageEndpoint !== null
             foreground: root.foreground
           }
@@ -1593,7 +1593,7 @@ Panel {
             }
           }
 
-          PanelSeparator {
+          RunpodRule {
             visible: root.pageVolume !== null
             foreground: root.foreground
           }

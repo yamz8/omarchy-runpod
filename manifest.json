@@ -2,7 +2,7 @@
   "schemaVersion": 1,
   "id": "yamz8.runpod",
   "name": "Runpod",
-  "version": "0.8.8",
+  "version": "0.8.9",
   "author": "yamz8",
   "license": "MIT",
   "description": "Your Runpod account from the Omarchy bar: balance, hourly spend, pods and serverless endpoints, through Runpod's official runpodctl CLI; read-only unless you turn on stop and start",
