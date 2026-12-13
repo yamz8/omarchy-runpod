@@ -43,6 +43,7 @@ Panel {
   readonly property string billingUrl: "https://console.runpod.io/user/billing"
   readonly property string deployUrl: "https://console.runpod.io/deploy"
   readonly property string storageUrl: "https://console.runpod.io/user/storage"
+  readonly property string endpointUrl: "https://console.runpod.io/serverless/user/endpoint/"
 
   readonly property int refreshMinutes: Math.max(0, Math.min(120, Math.round(Number(setting("refreshMinutes", 5)) || 0)))
   readonly property int lowBalance: Math.max(0, Math.min(10000, Math.round(Number(setting("lowBalance", 5)) || 0)))
@@ -101,7 +102,7 @@ Panel {
   // A list that failed to load still shows its section, to say so.
   readonly property bool podsFailed: root.loaded && root.summary.pods === null
   readonly property bool endpointsFailed: root.loaded && root.summary.endpoints === null
-  readonly property bool volumesFailed: root.loaded && root.summary.volumes === null
+  readonly property bool volumesFailed: root.loaded && root.summary.volumesFailed
   readonly property bool showPods: root.pods.length > 0 || root.podsFailed
   readonly property bool showEndpoints: root.endpoints.length > 0 || root.endpointsFailed
   readonly property bool showVolumes: root.volumes.length > 0 || root.volumesFailed
@@ -128,7 +129,24 @@ Panel {
     return null;
   }
   readonly property var pagePodMonth: root.pagePod ? Runpod.podMonth(root.month, root.pagePod.id) : null
-  readonly property string pageUrl: root.page === "billing" ? root.billingUrl : root.page === "pod" ? root.podsUrl : root.page === "deploy" ? root.deployUrl : root.homeUrl
+  readonly property var pageEndpoint: root.page === "endpoint" ? root.findById(root.endpoints, root.pageId) : null
+  readonly property var pageVolume: root.page === "volume" ? root.findById(root.volumes, root.pageId) : null
+  // This month of the endpoint or volume in view, day by day.
+  readonly property var pageItemMonth: root.pageEndpoint ? Runpod.itemMonth(root.month, "serverless", root.pageEndpoint.id) : root.pageVolume ? Runpod.itemMonth(root.month, "storage", root.pageVolume.id) : null
+  readonly property string pageUrl: {
+    if (root.page === "billing")
+      return root.billingUrl;
+    if (root.page === "pod")
+      return root.podsUrl;
+    if (root.page === "deploy")
+      return root.deployUrl;
+    // The endpoint itself; its id is checked to be Runpod's shape first.
+    if (root.page === "endpoint")
+      return /^[A-Za-z0-9_-]{1,40}$/.test(root.pageId) ? root.endpointUrl + root.pageId : root.serverlessUrl;
+    if (root.page === "volume")
+      return root.storageUrl;
+    return root.homeUrl;
+  }
   // The day the Billing page reads out: today until an arrow key or the
   // pointer picks another.
   property int selectedDay: -1
@@ -145,6 +163,8 @@ Panel {
       return root.month ? root.month.pods.length : 0;
     if (root.page === "pod")
       return root.pageHasAction ? 1 : 0;
+    if (root.page === "endpoint" || root.page === "volume")
+      return 0;
     if (root.page === "deploy")
       return root.summary.board.length;
     return root.gpuStart + (root.showGpus ? root.summary.gpus.length : 0);
@@ -167,6 +187,8 @@ Panel {
       return billPodRepeater.itemAt(index);
     if (root.page === "pod")
       return podActionRow;
+    if (root.page === "endpoint" || root.page === "volume")
+      return null;
     if (root.page === "deploy")
       return boardRepeater.itemAt(index);
     if (index < root.pods.length)
@@ -280,6 +302,8 @@ Panel {
         root.openPage("pod", billed.id);
       return;
     }
+    if (root.page === "endpoint" || root.page === "volume")
+      return;
     if (root.page === "pod") {
       if (root.pendingId !== "")
         root.runAction();
@@ -294,11 +318,40 @@ Panel {
     if (index < root.pods.length)
       root.openPage("pod", root.pods[index].id);
     else if (index < root.pods.length + root.endpoints.length)
-      root.openUrl(root.serverlessUrl);
+      root.openPage("endpoint", root.endpoints[index - root.pods.length].id);
     else if (index < root.volumeStart + root.volumes.length)
-      root.openUrl(root.storageUrl);
+      root.openPage("volume", root.volumes[index - root.volumeStart].id);
     else
       root.openPage("deploy", "", root.boardIndex(root.summary.gpus[index - root.gpuStart].name));
+  }
+
+  function findById(list, id) {
+    for (var i = 0; i < list.length; i++)
+      if (list[i].id === id)
+        return list[i];
+    return null;
+  }
+
+  // An endpoint's workers in one line: how many are up out of the most it
+  // may run, and how many of those are busy. Without the workers read, its
+  // limits alone.
+  // short leaves the limits out when there are workers to count: the
+  // endpoint's page header, where the page itself has the limits.
+  function workersLine(e, short) {
+    var limits = e.workersMin !== null && e.workersMax !== null ? strings.t("card.workers").arg(Commons.I18n.formatNumber(e.workersMin)).arg(Commons.I18n.formatNumber(e.workersMax)) : "";
+    if (!e.workers || e.workers.total === 0)
+      return limits;
+    return [strings.t("workers.busy").arg(Commons.I18n.formatNumber(e.workers.busy)), strings.t("workers.up").arg(Commons.I18n.formatNumber(e.workers.total)), short ? "" : limits].filter(function (s) {
+      return s !== "";
+    }).join(" · ");
+  }
+
+  function volumeLine(v) {
+    if (v.kind === "global")
+      return strings.t("volume.global");
+    return [v.size !== null ? strings.t("volume.size").arg(Commons.I18n.formatNumber(v.size)) : "", v.dataCenter, v.highPerformance ? strings.t("volume.fast") : ""].filter(function (s) {
+      return s !== "";
+    }).join(" · ");
   }
 
   function podById(id) {
@@ -486,7 +539,19 @@ Panel {
     return strings.t("hero.updated").arg(root.timeLabel(root.loadedAt));
   }
 
-  readonly property string heroTitle: root.page === "billing" ? strings.t("page.billing") : root.page === "deploy" ? strings.t("page.deploy") : root.page === "pod" ? (root.pagePod ? root.pagePod.name : root.pageId) : strings.t("hero.title")
+  readonly property string heroTitle: {
+    if (root.page === "billing")
+      return strings.t("page.billing");
+    if (root.page === "deploy")
+      return strings.t("page.deploy");
+    if (root.page === "pod")
+      return root.pagePod ? root.pagePod.name : root.pageId;
+    if (root.page === "endpoint")
+      return root.pageEndpoint ? root.pageEndpoint.name : root.pageId;
+    if (root.page === "volume")
+      return root.pageVolume ? root.pageVolume.name : root.pageId;
+    return strings.t("hero.title");
+  }
   readonly property string heroMeta: {
     // The Billing page keeps the overview's line, so the header holds still
     // as the corner button flips between them.
@@ -496,6 +561,12 @@ Panel {
       return strings.t("page.deployMeta");
     if (root.page === "pod")
       return root.pagePod ? root.podSummary(root.pagePod) : "";
+    if (root.page === "endpoint")
+      return root.pageEndpoint ? [strings.t("page.serverless"), root.workersLine(root.pageEndpoint, true)].filter(function (s) {
+        return s !== "";
+      }).join(" · ") : "";
+    if (root.page === "volume")
+      return root.pageVolume ? root.volumeLine(root.pageVolume) : "";
     return root.overviewMeta;
   }
 
@@ -957,7 +1028,7 @@ Panel {
                 rowIndex: root.pods.length + index
                 glyphText: root.glyphEndpoint
                 title: modelData.name
-                meta: modelData.workersMin !== null && modelData.workersMax !== null ? strings.t("card.workers").arg(Commons.I18n.formatNumber(modelData.workersMin)).arg(Commons.I18n.formatNumber(modelData.workersMax)) : ""
+                meta: root.workersLine(modelData)
               }
             }
           }
@@ -986,9 +1057,7 @@ Panel {
                 rowIndex: root.volumeStart + index
                 glyphText: root.glyphVolume
                 title: modelData.name
-                meta: [modelData.size !== null ? strings.t("volume.size").arg(Commons.I18n.formatNumber(modelData.size)) : "", modelData.dataCenter, modelData.highPerformance ? strings.t("volume.fast") : ""].filter(function (s) {
-                  return s !== "";
-                }).join(" · ")
+                meta: root.volumeLine(modelData)
                 trailing: modelData.monthly !== null ? root.perMonth(modelData.monthly) : ""
               }
             }
@@ -1345,6 +1414,225 @@ Panel {
           }
         }
 
+        // ════ Endpoint page ══════════════════════════════════════════════
+        // One serverless endpoint: its workers now, this month's spend, and
+        // how it scales. Never its container settings: those carry the
+        // endpoint's environment variables, which the plugin does not read.
+        Column {
+          width: parent.width
+          visible: root.page === "endpoint"
+          spacing: root.sectionGap
+
+          EmptyLine {
+            visible: root.pageEndpoint === null
+            text: strings.t("page.endpointGone")
+          }
+
+          Row {
+            width: parent.width
+            visible: root.pageEndpoint !== null
+
+            Stat {
+              width: parent.width / 3
+              label: strings.t("stat.workers")
+              value: !root.pageEndpoint ? "—" : root.pageEndpoint.workers ? strings.t("stat.workersValue").arg(Commons.I18n.formatNumber(root.pageEndpoint.workers.total)).arg(root.pageEndpoint.workersMax !== null ? Commons.I18n.formatNumber(root.pageEndpoint.workersMax) : "—") : root.pageEndpoint.workersMax !== null ? strings.t("stat.workersMax").arg(Commons.I18n.formatNumber(root.pageEndpoint.workersMax)) : "—"
+              valueColor: root.pageEndpoint && root.pageEndpoint.workers && root.pageEndpoint.workers.total > 0 ? root.foreground : root.dim
+            }
+
+            Stat {
+              width: parent.width / 3
+              label: strings.t("stat.today")
+              readonly property real today: root.pageItemMonth && root.month ? root.pageItemMonth.days[root.month.today - 1] : 0
+              value: root.money(today)
+              valueColor: today > 0 ? root.foreground : root.dim
+            }
+
+            Stat {
+              width: parent.width / 3
+              label: strings.t("stat.month")
+              value: root.money(root.pageItemMonth ? root.pageItemMonth.total : 0)
+              valueColor: root.pageItemMonth ? root.foreground : root.dim
+            }
+          }
+
+          PanelSeparator {
+            visible: root.pageEndpoint !== null
+            foreground: root.foreground
+          }
+
+          ItemMonth {
+            visible: root.pageEndpoint !== null && root.month !== null
+          }
+
+          // Each worker that is up, as the console's Workers tab lists them.
+          Section {
+            visible: root.pageEndpoint !== null
+            title: strings.t("card.workersNow")
+
+            EmptyLine {
+              visible: root.pageEndpoint !== null && (!root.pageEndpoint.workers || root.pageEndpoint.workers.total === 0)
+              text: root.pageEndpoint && !root.pageEndpoint.workers ? strings.t("card.workersUnread") : strings.t("card.noWorkers")
+            }
+
+            Column {
+              width: parent.width
+              spacing: Style.space(4)
+
+              Repeater {
+                model: root.pageEndpoint && root.pageEndpoint.workers ? root.pageEndpoint.workers.list : []
+
+                InfoPair {
+                  required property var modelData
+                  label: strings.t("worker." + modelData.state)
+                  value: [modelData.gpu, modelData.uptime !== null ? root.uptimeText(modelData.uptime, true) : ""].filter(function (s) {
+                    return s !== "";
+                  }).join(" · ")
+                }
+              }
+            }
+          }
+
+          Section {
+            visible: root.pageEndpoint !== null
+            title: strings.t("card.details")
+
+            Column {
+              width: parent.width
+              spacing: Style.space(4)
+
+              InfoPair {
+                visible: value !== ""
+                label: strings.t("detail.gpus")
+                value: !root.pageEndpoint ? "" : root.pageEndpoint.cpu ? strings.t("detail.cpu") : root.pageEndpoint.gpus.join(", ")
+              }
+
+              InfoPair {
+                visible: root.pageEndpoint !== null && root.pageEndpoint.gpuCount !== null && root.pageEndpoint.gpuCount > 0 && !root.pageEndpoint.cpu
+                label: strings.t("detail.gpuCount")
+                value: root.pageEndpoint && root.pageEndpoint.gpuCount !== null ? Commons.I18n.formatNumber(root.pageEndpoint.gpuCount) : ""
+              }
+
+              InfoPair {
+                visible: root.pageEndpoint !== null && root.pageEndpoint.workersMin !== null && root.pageEndpoint.workersMax !== null
+                label: strings.t("detail.workers")
+                value: root.pageEndpoint && root.pageEndpoint.workersMin !== null && root.pageEndpoint.workersMax !== null ? strings.t("detail.workersValue").arg(Commons.I18n.formatNumber(root.pageEndpoint.workersMin)).arg(Commons.I18n.formatNumber(root.pageEndpoint.workersMax)) : ""
+              }
+
+              InfoPair {
+                visible: root.pageEndpoint !== null && root.pageEndpoint.idleTimeout !== null
+                label: strings.t("detail.idle")
+                value: root.pageEndpoint && root.pageEndpoint.idleTimeout !== null ? strings.t("detail.seconds").arg(Commons.I18n.formatNumber(root.pageEndpoint.idleTimeout)) : ""
+              }
+
+              InfoPair {
+                visible: value !== ""
+                label: strings.t("detail.scaling")
+                value: {
+                  var e = root.pageEndpoint;
+                  if (!e || e.scaler === "")
+                    return "";
+                  var n = e.scalerValue !== null ? Commons.I18n.formatNumber(e.scalerValue) : "—";
+                  return e.scaler === "QUEUE_DELAY" ? strings.t("scaling.queue").arg(n) : strings.t("scaling.requests").arg(n);
+                }
+              }
+
+              InfoPair {
+                visible: value !== ""
+                label: strings.t("detail.locations")
+                value: root.pageEndpoint ? root.pageEndpoint.locations : ""
+              }
+
+              InfoPair {
+                visible: value !== ""
+                label: strings.t("detail.endpointId")
+                value: root.pageEndpoint ? root.pageEndpoint.id : ""
+              }
+            }
+          }
+        }
+
+        // ════ Volume page ════════════════════════════════════════════════
+        // One network or global volume: what it holds and costs.
+        Column {
+          width: parent.width
+          visible: root.page === "volume"
+          spacing: root.sectionGap
+
+          EmptyLine {
+            visible: root.pageVolume === null
+            text: strings.t("page.volumeGone")
+          }
+
+          Row {
+            width: parent.width
+            visible: root.pageVolume !== null
+
+            // A global volume has no size to show: when it was made instead.
+            readonly property bool global: root.pageVolume !== null && root.pageVolume.kind === "global"
+
+            Stat {
+              width: parent.width / 3
+              label: parent.global ? strings.t("stat.created") : strings.t("stat.size")
+              value: !root.pageVolume ? "—" : parent.global ? (root.pageVolume.created || "—") : root.pageVolume.size !== null ? strings.t("volume.size").arg(Commons.I18n.formatNumber(root.pageVolume.size)) : "—"
+              valueColor: root.pageVolume && (parent.global || root.pageVolume.size !== null) ? root.foreground : root.dim
+            }
+
+            Stat {
+              width: parent.width / 3
+              label: strings.t("stat.price")
+              value: !root.pageVolume ? "—" : root.pageVolume.monthly !== null ? root.perMonth(root.pageVolume.monthly) : strings.t("stat.byUse")
+              valueColor: root.pageVolume && root.pageVolume.monthly !== null ? root.foreground : root.dim
+            }
+
+            // runpodctl has no billing for global volumes: a dash, not $0.
+            Stat {
+              width: parent.width / 3
+              label: strings.t("stat.month")
+              value: parent.global ? "—" : root.money(root.pageItemMonth ? root.pageItemMonth.total : 0)
+              valueColor: root.pageItemMonth ? root.foreground : root.dim
+            }
+          }
+
+          PanelSeparator {
+            visible: root.pageVolume !== null
+            foreground: root.foreground
+          }
+
+          // runpodctl bills network volumes; a global volume's usage is not
+          // in it yet, so its page has no month to show.
+          ItemMonth {
+            visible: root.pageVolume !== null && root.pageVolume.kind === "network" && root.month !== null
+          }
+
+          Section {
+            visible: root.pageVolume !== null
+            title: strings.t("card.details")
+
+            Column {
+              width: parent.width
+              spacing: Style.space(4)
+
+              InfoPair {
+                visible: root.pageVolume !== null
+                label: strings.t("detail.type")
+                value: !root.pageVolume ? "" : root.pageVolume.kind === "global" ? strings.t("volume.global") : root.pageVolume.highPerformance ? strings.t("volume.fast") : strings.t("volume.standard")
+              }
+
+              InfoPair {
+                visible: value !== ""
+                label: strings.t("detail.dataCenter")
+                value: root.pageVolume ? root.pageVolume.dataCenter : ""
+              }
+
+              InfoPair {
+                visible: value !== ""
+                label: strings.t("detail.volumeId")
+                value: root.pageVolume ? root.pageVolume.id : ""
+              }
+            }
+          }
+        }
+
         // ════ Deploy page ════════════════════════════════════════════════
         // Every GPU Runpod lists, in stock first and cheapest first, with
         // Secure and Community Cloud side by side.
@@ -1449,6 +1737,30 @@ Panel {
 
   // A section: its header, with an optional value at the far end, over its
   // rows. Rows reach into the gutter on their own.
+  // This month of the endpoint or volume in view, a bar a day, as the pod
+  // page draws a pod's.
+  component ItemMonth: Section {
+    title: strings.t("card.podMonth").arg(root.monthLabel().toLocaleUpperCase())
+    value: itemBars.hovered >= 0 && root.pageItemMonth ? strings.t("card.dayValue").arg(root.dayLabel(itemBars.hovered)).arg(root.money(root.pageItemMonth.days[itemBars.hovered])) : ""
+
+    DayBars {
+      id: itemBars
+
+      width: parent.width
+      height: Style.space(48)
+      days: root.month ? root.month.days : []
+      series: root.pageItemMonth ? root.pageItemMonth.days : null
+      max: {
+        var top = 0;
+        if (root.pageItemMonth)
+          for (var i = 0; i < root.pageItemMonth.days.length; i++)
+            top = Math.max(top, root.pageItemMonth.days[i]);
+        return top;
+      }
+      todayIndex: root.month ? root.month.today - 1 : -1
+    }
+  }
+
   component Section: Column {
     id: section
 

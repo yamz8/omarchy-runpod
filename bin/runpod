@@ -3,9 +3,10 @@
 # Runpod's official CLI (runpodctl) and answers with one JSON object on
 # stdout:
 #
-#   runpod summary      balance, spend per hour, pods, serverless endpoints,
-#                       network volumes, this month's spend by day, kind and
-#                       pod, and GPU prices (read-only)
+#   runpod summary      balance, spend per hour, pods, serverless endpoints
+#                       and their workers, network and global volumes, this
+#                       month's spend by day, kind and pod, endpoint or
+#                       volume, and GPU prices (read-only)
 #   runpod stop <id>    stop one running pod
 #   runpod start <id>   start one stopped pod
 #
@@ -100,7 +101,12 @@ summary)
   until=$(date -u -d tomorrow +%Y-%m-%dT00:00:00Z)
   { run pods pod list --all || printf 'null' >"$tmp/pods"; } &
   { run endpoints serverless list || printf 'null' >"$tmp/endpoints"; } &
+  # Workers are a second, separate read: when it fails, the endpoints
+  # still show, without their workers. Never --include-template, which
+  # carries the endpoint's environment variables.
+  { run workers serverless list --include-workers || printf 'null' >"$tmp/workers"; } &
   { run volumes network-volume list || printf 'null' >"$tmp/volumes"; } &
+  { run globals global-volume list || printf 'null' >"$tmp/globals"; } &
   for kind in pods serverless network-volume; do
     { run "bill-$kind" billing "$kind" --bucket-size day --start-time "$month" --end-time "$until" || printf 'null' >"$tmp/bill-$kind"; } &
   done
@@ -129,7 +135,9 @@ summary)
     --slurpfile user "$tmp/user" \
     --slurpfile pods "$tmp/pods" \
     --slurpfile endpoints "$tmp/endpoints" \
+    --slurpfile workers "$tmp/workers" \
     --slurpfile volumes "$tmp/volumes" \
+    --slurpfile globals "$tmp/globals" \
     --slurpfile billPods "$tmp/bill-pods" \
     --slurpfile billServerless "$tmp/bill-serverless" \
     --slurpfile billStorage "$tmp/bill-network-volume" \
@@ -145,7 +153,7 @@ summary)
     # below never drops part of what the month total counts.
     def rows($x; $kind): if ($x | type) == "array" then [$x[] | select(type == "object")
         | {kind: $kind, date: ((.startTime // "") | tostring | .[0:10]),
-           id: ((.podId // .endpointId // .networkVolumeId // "") | tostring | .[0:40]), amount: amt}]
+           id: ((.podId // .serverlessId // .endpointId // .networkVolumeId // "") | tostring | .[0:40]), amount: amt}]
         | group_by([.date, .id]) | map(.[0] + {amount: (map(.amount) | add)}) | map(select(.amount > 0))
         else [] end;
     def fresh($x): ($details[0] // []) as $d | if ($x | type) == "array" then $x | map(
@@ -153,15 +161,39 @@ summary)
           . as $p | ([$d[] | select(.id == $p.id)][0]) as $g
           | if $g == null then . else . + {runtimeStatus: ($g.runtimeStatus // .runtimeStatus), uptimeSeconds: ($g.uptimeSeconds // .uptimeSeconds)} end
         else . end) else $x end;
+    # Only what the panel shows passes on: a later runpodctl that adds a
+    # field (environment variables, say) adds nothing here.
+    def keep: with_entries(select(.value != null));
+    def pod: {id, name, desiredStatus, runtimeStatus, imageName, image, gpuId, gpuTypeId, gpuCount,
+        volumeInGb, containerDiskInGb, costPerHr, adjustedCostPerHr, uptimeSeconds, dataCenterId,
+        vcpuCount, memoryInGb,
+        gpu: (if (.gpu | type) == "object" then .gpu | {id, displayName, count} | keep else null end),
+        machine: (if (.machine | type) == "object" then .machine | {dataCenterId, gpuTypeId, gpuDisplayName} | keep else null end)} | keep;
+    def staff($id): if ($workers[0] | type) == "array"
+        then [$workers[0][] | select(type == "object" and .id == $id) | .workers // [] | .[0:30][]
+          | select(type == "object") | {status, gpuTypeId, uptimeSeconds} | keep][0:30]
+        else null end;
+    def endpoint: {id, name, workersMin, workersMax, gpuCount, idleTimeout, scalerType, scalerValue,
+        computeType, locations: ((.locations // "") | tostring | .[0:200]),
+        gpuTypeIds: (if (.gpuTypeIds | type) == "array" then .gpuTypeIds[0:10] else null end)} | keep
+        | . + {workers: staff(.id)};
+    # Runpod splits the bill of each volume into standard and high-performance
+    # storage: the type the volume list leaves out.
+    def voltype($id): if ($billStorage[0] | type) == "array"
+        then [$billStorage[0][] | select(type == "object" and .networkVolumeId == $id)] as $r
+          | if ($r | map(.highPerformanceAmount // 0) | add // 0) > 0 then "HIGH_PERFORMANCE"
+            elif ($r | map(.standardAmount // 0) | add // 0) > 0 then "STANDARD" else null end
+        else null end;
     ($user[0] // {}) as $u
     | [$billPods[0], $billServerless[0], $billStorage[0]] as $b
     | {data: {
         balance: ($u.clientBalance // null),
         spendPerHr: ($u.currentSpendPerHr // null),
         spendLimit: ($u.spendLimit // null),
-        pods: fresh(list($pods[0])),
-        endpoints: list($endpoints[0]),
-        volumes: (if ($volumes[0] | type) == "array" then [$volumes[0][0:100][] | select(type == "object") | {id, name, size, dataCenter: (.dataCenter // .dataCenterId), type}] else null end),
+        pods: (fresh(list($pods[0])) | if type == "array" then map(select(type == "object") | pod) else . end),
+        endpoints: (list($endpoints[0]) | if type == "array" then map(select(type == "object") | endpoint) else . end),
+        volumes: (if ($volumes[0] | type) == "array" then [$volumes[0][0:100][] | select(type == "object") | {id, name, size, dataCenter: (.dataCenter // .dataCenterId), type: (.type // voltype(.id))}] else null end),
+        globalVolumes: (if ($globals[0] | type) == "array" then [$globals[0][0:100][] | select(type == "object") | {id, name, createdAt} | keep] else null end),
         spentMonth: sum($b | map(total(.))),
         spentToday: sum($b | map(day(.))),
         monthPods: total($b[0]),

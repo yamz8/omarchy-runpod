@@ -78,7 +78,7 @@ test("summarize sorts pods, counts running and failed, and prices them", () => {
   assert.equal(s.lowBalance, false)
   assert.equal(s.spending, true)
   assert.ok(Math.abs(s.hoursLeft - 20 / 0.89) < 1e-9)
-  assert.deepEqual(plain(s.endpoints), [{ id: "e1", name: "whisper", workersMin: 0, workersMax: 3 }])
+  assert.deepEqual(plain(s.endpoints), [{ id: "e1", name: "whisper", workersMin: 0, workersMax: 3, gpus: [], gpuCount: null, cpu: false, idleTimeout: null, scaler: "", scalerValue: null, locations: "", workers: null }])
 })
 
 test("low balance needs a threshold above zero", () => {
@@ -335,4 +335,53 @@ test("a pod that cost under half a cent this month is left out of the ranking", 
   ], "2026-12-12")
   assert.deepEqual(plain(m.pods.map((p) => p.id)), ["def456"])
   assert.equal(m.days[1].total, 0.024)
+})
+
+test("an endpoint carries its GPUs, scaling and workers, counted by state", () => {
+  const s = r.summarize({
+    gpus: [{ gpuId: "NVIDIA GeForce RTX 4090", displayName: "RTX 4090" }],
+    endpoints: [{
+      id: "e1", name: "worker-vllm", workersMin: 0, workersMax: 3, gpuCount: 1, idleTimeout: 5,
+      scalerType: "QUEUE_DELAY", scalerValue: 4, locations: "EU-RO-1,US-TX-3",
+      gpuTypeIds: ["NVIDIA GeForce RTX 4090", "NVIDIA GeForce RTX 4090", "NVIDIA L40S"],
+      workers: [
+        { status: "RUNNING", gpuTypeId: "NVIDIA GeForce RTX 4090", uptimeSeconds: 300 },
+        { status: "IDLE", gpuTypeId: "NVIDIA GeForce RTX 4090" },
+        { status: "SOMETHING_NEW" }
+      ]
+    }]
+  })
+  const e = plain(s.endpoints[0])
+  assert.deepEqual(e.gpus, ["RTX 4090", "L40S"])
+  assert.equal(e.scaler, "QUEUE_DELAY")
+  assert.equal(e.locations, "EU-RO-1, US-TX-3")
+  assert.deepEqual([e.workers.busy, e.workers.idle, e.workers.total], [1, 1, 2])
+  assert.deepEqual(e.workers.list[0], { state: "busy", gpu: "RTX 4090", uptime: 300 })
+  assert.equal(r.summarize({ endpoints: [{ id: "e2", name: "x" }] }).endpoints[0].workers, null)
+})
+
+test("global volumes follow the network ones, with their date and no price", () => {
+  const s = r.summarize({
+    volumes: [{ id: "v1", name: "models", size: 100, dataCenter: "EU-RO-1", type: "STANDARD" }],
+    globalVolumes: [{ id: "g1", name: "datasets", createdAt: "2026-12-01T10:00:00Z" }]
+  })
+  assert.deepEqual(plain(s.volumes).map((v) => [v.kind, v.name, v.monthly, v.created || ""]), [["network", "models", 9, ""], ["global", "datasets", null, "2026-12-01"]])
+  assert.equal(s.volumesFailed, false)
+  assert.equal(r.summarize({ volumes: [], globalVolumes: null }).volumesFailed, true)
+  assert.equal(r.summarize({ volumes: null, globalVolumes: null }).volumes, null)
+})
+
+test("each endpoint's and volume's month is kept for its page", () => {
+  const m = r.monthBilling([
+    { kind: "serverless", date: "2026-12-02", id: "e1", amount: 0.5 },
+    { kind: "serverless", date: "2026-12-03", id: "e1", amount: 0.25 },
+    { kind: "storage", date: "2026-12-03", id: "v1", amount: 0.3 },
+    { kind: "storage", date: "2026-12-03", id: "", amount: 0.1 }
+  ], "2026-12-12")
+  const e = plain(r.itemMonth(m, "serverless", "e1"))
+  assert.equal(e.total, 0.75)
+  assert.deepEqual(e.days.slice(0, 3), [0, 0.5, 0.25])
+  assert.equal(r.itemMonth(m, "storage", "v1").total, 0.3)
+  assert.equal(r.itemMonth(m, "storage", "e1"), null)
+  assert.equal(r.itemMonth(null, "storage", "v1"), null)
 })

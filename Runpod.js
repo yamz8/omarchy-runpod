@@ -170,7 +170,42 @@ function gigabytes(value) {
   return n !== null && n > 0 && n < 1000000 ? Math.round(n) : null
 }
 
-function normalizeEndpoints(list) {
+// A worker's state as Runpod names it, in the words the panel uses.
+var WORKER_STATES = { RUNNING: "busy", IDLE: "idle", INITIALIZING: "starting", THROTTLED: "throttled", UNHEALTHY: "unhealthy" }
+
+function wholeNumber(value) {
+  var n = Number(value)
+  return value !== null && value !== undefined && value !== "" && isFinite(n) && n >= 0 && n < 100000 ? Math.round(n) : null
+}
+
+// An endpoint's workers, from `serverless list --include-workers`: each one
+// with its state, GPU and uptime, and how many are in each state. null when
+// they could not be read, which is not the same as none.
+function endpointWorkers(list, names) {
+  if (!Array.isArray(list))
+    return null
+  var out = { busy: 0, idle: 0, starting: 0, throttled: 0, unhealthy: 0, total: 0, list: [] }
+  for (var i = 0; i < list.length && i < 30; i++) {
+    var w = list[i]
+    if (!w || typeof w !== "object")
+      continue
+    var state = WORKER_STATES[String(w.status || "").toUpperCase()]
+    if (!state)
+      continue
+    out[state]++
+    out.total++
+    var id = typeof w.gpuTypeId === "string" ? w.gpuTypeId : ""
+    var known = names && Object.prototype.hasOwnProperty.call(names, id) ? names[id] : ""
+    out.list.push({
+      state: state,
+      gpu: cleanText(known || (id ? shortGpu(id) : ""), 40),
+      uptime: wholeNumber(w.uptimeSeconds)
+    })
+  }
+  return out
+}
+
+function normalizeEndpoints(list, names) {
   if (!Array.isArray(list))
     return null
   var endpoints = []
@@ -178,18 +213,35 @@ function normalizeEndpoints(list) {
     var e = list[i]
     if (!e || typeof e !== "object")
       continue
-    var min = Number(e.workersMin), max = Number(e.workersMax)
+    var gpus = []
+    if (Array.isArray(e.gpuTypeIds))
+      for (var g = 0; g < e.gpuTypeIds.length && g < 10; g++) {
+        var id = e.gpuTypeIds[g]
+        if (typeof id !== "string")
+          continue
+        var label = cleanText(names && Object.prototype.hasOwnProperty.call(names, id) ? names[id] : shortGpu(id), 40)
+        if (label !== "" && gpus.indexOf(label) < 0)
+          gpus.push(label)
+      }
+    var scaler = String(e.scalerType || "").toUpperCase()
     endpoints.push({
       id: cleanText(e.id, 40),
       name: cleanText(e.name) || cleanText(e.id, 40),
-      workersMin: isFinite(min) && min >= 0 && min < 10000 ? Math.round(min) : null,
-      workersMax: isFinite(max) && max >= 0 && max < 10000 ? Math.round(max) : null
+      workersMin: wholeNumber(e.workersMin),
+      workersMax: wholeNumber(e.workersMax),
+      gpus: gpus,
+      gpuCount: wholeNumber(e.gpuCount),
+      cpu: String(e.computeType || "").toUpperCase() === "CPU",
+      idleTimeout: wholeNumber(e.idleTimeout),
+      scaler: scaler === "QUEUE_DELAY" || scaler === "REQUEST_COUNT" ? scaler : "",
+      scalerValue: amount(e.scalerValue) !== null && e.scalerValue >= 0 ? amount(e.scalerValue) : null,
+      locations: cleanText(String(e.locations || "").split(",").join(", "), 120),
+      workers: endpointWorkers(e.workers, names)
     })
   }
   endpoints.sort(function (a, b) { return compareNames(a.name, b.name) })
   return endpoints
 }
-
 // Storage prices from Runpod's data-center catalog (GET /v2/datacenters,
 // read 2026-12-13): every data center charges the same. A stopped pod's
 // volume disk is $0.20/GB/month (its container disk goes with it); a network
@@ -233,8 +285,35 @@ function normalizeVolumes(list) {
       name: cleanText(v.name) || cleanText(v.id, 40),
       size: gb,
       dataCenter: cleanText(v.dataCenter, 20),
+      kind: "network",
       highPerformance: type === "HIGH_PERFORMANCE",
       monthly: volumeMonthly(gb, type || "STANDARD")
+    })
+  }
+  volumes.sort(function (a, b) { return compareNames(a.name, b.name) })
+  return volumes
+}
+
+// Global volumes: no size and no data center, billed by what they hold.
+// Only the date they were made, as YYYY-MM-DD.
+function normalizeGlobalVolumes(list) {
+  if (!Array.isArray(list))
+    return null
+  var volumes = []
+  for (var i = 0; i < list.length && volumes.length < MAX_ITEMS; i++) {
+    var v = list[i]
+    if (!v || typeof v !== "object")
+      continue
+    var made = /^\d{4}-\d{2}-\d{2}/.exec(typeof v.createdAt === "string" ? v.createdAt : "")
+    volumes.push({
+      id: cleanText(v.id, 40),
+      name: cleanText(v.name) || cleanText(v.id, 40),
+      size: null,
+      dataCenter: "",
+      kind: "global",
+      highPerformance: false,
+      monthly: null,
+      created: made ? made[0] : ""
     })
   }
   volumes.sort(function (a, b) { return compareNames(a.name, b.name) })
@@ -366,6 +445,8 @@ function monthBilling(rows, today) {
   for (var i = 0; i < count; i++)
     days.push({ day: i + 1, pods: 0, serverless: 0, storage: 0, total: 0, future: i + 1 > day })
   var byPod = {}, podList = []
+  // Every endpoint's and volume's month too, for their own pages.
+  var items = {}
   if (Array.isArray(rows))
     for (var k = 0; k < rows.length && k < 5000; k++) {
       var r = rows[k]
@@ -377,6 +458,16 @@ function monthBilling(rows, today) {
         continue
       days[d - 1][r.kind] += value
       days[d - 1].total += value
+      if (r.kind !== "pods" && /^[A-Za-z0-9_-]{1,40}$/.test(String(r.id))) {
+        var key = r.kind + ":" + r.id
+        if (!items[key]) {
+          var line = []
+          for (var q = 0; q < count; q++) line.push(0)
+          items[key] = { id: r.id, total: 0, days: line }
+        }
+        items[key].total += value
+        items[key].days[d - 1] += value
+      }
       if (r.kind === "pods" && /^[a-z0-9]{1,40}$/.test(String(r.id))) {
         if (!byPod[r.id]) {
           var series = []
@@ -393,7 +484,7 @@ function monthBilling(rows, today) {
   podList.sort(function (a, b) { return b.total - a.total })
   var max = 0
   for (var n = 0; n < count; n++) max = Math.max(max, days[n].total)
-  return { year: year, month: month, today: day, count: count, days: days, max: max, pods: podList.slice(0, 50) }
+  return { year: year, month: month, today: day, count: count, days: days, max: max, pods: podList.slice(0, 50), items: items }
 }
 
 // What one pod cost this month, day by day, or null when it cost nothing.
@@ -406,15 +497,30 @@ function podMonth(month, id) {
   return null
 }
 
+// What one endpoint ("serverless") or volume ("storage") cost this month,
+// day by day, or null when it cost nothing.
+function itemMonth(month, kind, id) {
+  if (!month || !month.items)
+    return null
+  var key = kind + ":" + id
+  return Object.prototype.hasOwnProperty.call(month.items, key) ? month.items[key] : null
+}
+
 function summarize(data, lowBalance) {
   var d = data && typeof data === "object" ? data : {}
   var balance = amount(d.balance)
   var spend = amount(d.spendPerHr)
   if (spend !== null && spend < 0)
     spend = null
-  var pods = normalizePods(d.pods, gpuNames(d.gpus))
-  var endpoints = normalizeEndpoints(d.endpoints)
-  var volumes = normalizeVolumes(d.volumes)
+  var names = gpuNames(d.gpus)
+  var pods = normalizePods(d.pods, names)
+  var endpoints = normalizeEndpoints(d.endpoints, names)
+  // Network volumes first, then global ones. A list that failed stays null
+  // only when both did; one that read shows on its own.
+  var network = normalizeVolumes(d.volumes)
+  var global = normalizeGlobalVolumes(d.globalVolumes)
+  var volumes = network === null && global === null ? null : (network || []).concat(global || [])
+  var volumesFailed = network === null || global === null
   var running = 0, failed = 0
   if (pods)
     for (var i = 0; i < pods.length; i++) {
@@ -433,6 +539,7 @@ function summarize(data, lowBalance) {
     pods: pods,
     endpoints: endpoints,
     volumes: volumes,
+    volumesFailed: volumesFailed,
     runningPods: running,
     failedPods: failed,
     lowBalance: low,

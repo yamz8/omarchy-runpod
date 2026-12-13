@@ -23,7 +23,8 @@ pod)
   esac
   ;;
 network-volume) name=volumes ;;
-serverless) name=endpoints ;;
+serverless) [[ " $* " == *" --include-workers "* ]] && name=workers || name=endpoints ;;
+global-volume) name=globals ;;
 billing) name=bill-$2 ;;
 gpu) name=gpus ;;
 esac
@@ -49,7 +50,9 @@ reset() {
   rm -f "$work"/calls "$work"/*.err
   printf '%s' '{"clientBalance":12.5,"currentSpendPerHr":0.69,"email":"someone@example.com","id":"user_x","spendLimit":80}' >"$work/user"
   printf '%s' '[{"id":"p1","name":"train","runtimeStatus":"running","costPerHr":0.69}]' >"$work/pods"
-  printf '%s' '[{"id":"e1","name":"whisper","workersMin":0,"workersMax":3}]' >"$work/endpoints"
+  printf '%s' '[{"id":"e1","name":"whisper","workersMin":0,"workersMax":3,"gpuTypeIds":["NVIDIA GeForce RTX 4090"],"idleTimeout":5,"scalerType":"QUEUE_DELAY","scalerValue":4,"template":{"env":{"HF_TOKEN":"secret"}}}]' >"$work/endpoints"
+  printf '%s' '[{"id":"e1","name":"whisper","workers":[{"id":"w1","status":"RUNNING","gpuTypeId":"NVIDIA GeForce RTX 4090","uptimeSeconds":120,"image":"dropped"}]}]' >"$work/workers"
+  printf '%s' '[{"id":"g1","name":"datasets","createdAt":"2026-12-01T10:00:00Z","createdByUserId":"user_x"}]' >"$work/globals"
   printf '%s' '[{"id":"v1","name":"models","size":100,"dataCenterId":"EU-RO-1","type":"STANDARD","extra":"dropped"}]' >"$work/volumes"
   today=$(date -u +%Y-%m-%d)
   printf '%s' '[{"podId":"p1","startTime":"2000-01-02T00:00:00Z","totalAmount":1.5},{"podId":"p1","startTime":"2000-01-02T00:00:00Z","totalAmount":0.5},{"podId":"p1","startTime":"'"$today"'T00:00:00Z","totalAmount":0.5}]' >"$work/bill-pods"
@@ -66,7 +69,11 @@ check "pods pass through" "$(jq -c '.data.pods[0].name' <<<"$out")" '"train"'
 check "endpoints pass through" "$(jq -c '.data.endpoints | length' <<<"$out")" 1
 check "email and id are dropped" "$(grep -c 'someone@example.com\|user_x' <<<"$out")" 0
 check "user is read first" "$(head -n 1 "$work/calls" | cut -d'|' -f1)" "user -o json "
-check "only read commands run" "$(cut -d' ' -f1-2 "$work/calls" | sort | tr '\n' ';')" "billing network-volume;billing pods;billing serverless;gpu list;network-volume list;pod list;serverless list;user -o;"
+check "only read commands run" "$(cut -d' ' -f1-2 "$work/calls" | sort | tr '\n' ';')" "billing network-volume;billing pods;billing serverless;global-volume list;gpu list;network-volume list;pod list;serverless list;serverless list;user -o;"
+check "the endpoint template is never asked for" "$(grep -c -- --include-template "$work/calls")" 0
+check "endpoints keep only what the panel shows" "$(jq -c '.data.endpoints[0] | del(.workers) | keys' <<<"$out")" '["gpuTypeIds","id","idleTimeout","locations","name","scalerType","scalerValue","workersMax","workersMin"]'
+check "workers join their endpoint, without their image" "$(jq -c '.data.endpoints[0].workers' <<<"$out")" '[{"status":"RUNNING","gpuTypeId":"NVIDIA GeForce RTX 4090","uptimeSeconds":120}]'
+check "global volumes keep id, name and date" "$(jq -c '.data.globalVolumes' <<<"$out")" '[{"id":"g1","name":"datasets","createdAt":"2026-12-01T10:00:00Z"}]'
 check "billing asks from the 1st of the month" "$(grep -c -- "--start-time $(date -u +%Y-%m-01)T00:00:00Z --end-time" "$work/calls")" 3
 check "month spend adds every kind" "$(jq -c '[.data.spentMonth, .data.monthPods, .data.monthServerless, .data.monthStorage]' <<<"$out")" '[2.75,2.5,0,0.25]'
 check "today counts only today's buckets" "$(jq -c .data.spentToday <<<"$out")" 0.5
@@ -75,6 +82,18 @@ check "each day's rows carry kind, date and pod, the same pod's day added up" "$
 check "gpus keep only what the card shows" "$(jq -c '.data.gpus[0] | keys' <<<"$out")" '["available","communityPricePerHr","displayName","gpuId","memoryInGb","securePricePerHr","stockStatus"]' 
 check "volumes keep what the card shows, data center under one name" "$(jq -c '.data.volumes[0]' <<<"$out")" '{"id":"v1","name":"models","size":100,"dataCenter":"EU-RO-1","type":"STANDARD"}'
 check "update check is off" "$(grep -vc 'nocheck=1' "$work/calls")" 0
+
+reset
+printf '%s' '[{"id":"p1","name":"train","runtimeStatus":"running","env":{"HF_TOKEN":"secret"},"gpu":{"id":"x","displayName":"RTX 4090","count":1,"secret":"y"}}]' >"$work/pods"
+printf '%s' '[{"serverlessId":"e1","startTime":"2000-01-02T00:00:00Z","totalAmount":0.4}]' >"$work/bill-serverless"
+printf '%s' '[{"networkVolumeId":"v1","startTime":"2000-01-02T00:00:00Z","totalAmount":0.3,"standardAmount":0,"highPerformanceAmount":0.3}]' >"$work/bill-network-volume"
+printf '%s' '[{"id":"v1","name":"models","size":100,"dataCenterId":"EU-RO-1"}]' >"$work/volumes"
+printf '%s' '{"error":"boom","code":"server"}' >"$work/workers.err"
+out=$("$here/bin/runpod" summary)
+check "a pod keeps only what the panel shows" "$(jq -c '.data.pods[0]' <<<"$out")" '{"id":"p1","name":"train","runtimeStatus":"running","gpu":{"id":"x","displayName":"RTX 4090","count":1}}'
+check "serverless spend is tied to its endpoint" "$(jq -c '[.data.billDays[] | select(.kind == "serverless") | .id]' <<<"$out")" '["e1"]'
+check "a volume billed as high performance is high performance" "$(jq -r '.data.volumes[0].type' <<<"$out")" HIGH_PERFORMANCE
+check "failed workers leave the endpoints, without workers" "$(jq -c '[.data.endpoints[0].name, .data.endpoints[0].workers]' <<<"$out")" '["whisper",null]'
 
 reset
 printf '%s' '{"error":"api key not found","code":"no_credentials"}' >"$work/user.err"

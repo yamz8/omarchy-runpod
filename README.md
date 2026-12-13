@@ -18,16 +18,17 @@ Your [Runpod](https://www.runpod.io) account from the Omarchy bar.
   month's spend while nothing runs. Then, in the order of the console's
   sidebar: every pod (status, GPU, how long it has been up, price per hour,
   or for a stopped pod what its disk still costs a month), your serverless
-  endpoints, and Storage (each network volume, its size, data center and
-  monthly cost). While nothing runs, Deploy lists six common GPUs one line
+  endpoints (how many workers are up and busy), and Storage (each network
+  volume, its size, data center and monthly cost, then each global volume). While nothing runs, Deploy lists six common GPUs one line
   each, with the console's three-bar stock meter and its Secure Cloud
   price; the line in hand adds Community Cloud's.
 - **Billing:** the chart button in the corner (or `b`, the balance, or
   `omarchy-shell yamz8.runpod billing`) opens Billing, as Runpod's console
   keeps it under your account rather than beside Pods. The ✕ in its place
   closes it.
-- **Pages:** `Enter` or a click on a pod or a GPU opens its page inside the
-  panel; `Esc` or `Backspace` (or the arrow in its corner) comes back.
+- **Pages:** `Enter` or a click on any row (a pod, an endpoint, a volume or
+  a GPU) opens its page inside the panel; `Esc` or `Backspace` (or the arrow
+  in its corner) comes back.
 
   ![The Billing, pod and Deploy pages (made-up account)](docs/pages.png)
 
@@ -38,11 +39,21 @@ Your [Runpod](https://www.runpod.io) account from the Omarchy bar.
   - **A pod:** its price, uptime and cost this month, its own daily chart,
     and its details (GPU, vCPU and memory, disks, data center, image, id),
     with stop or start when that is turned on.
+  - **A serverless endpoint:** workers up out of the most it may run, spend
+    today and this month, its own daily chart, each worker that is up (busy,
+    idle, starting, waiting for a GPU or unhealthy, with its GPU and
+    uptime), and its details (GPUs, workers, idle timeout, scaling, data
+    centers, id). Never its container settings: those carry the endpoint's
+    environment variables, which the plugin does not read.
+  - **A volume:** size, monthly price and cost this month, its daily chart,
+    type, data center and id. A global volume shows when it was made; it is
+    billed by use, and runpodctl's billing has no global volumes yet.
   - **Deploy:** every GPU Runpod lists, in stock first and cheapest first,
     Secure and Community Cloud side by side.
 
-  Serverless and storage rows and the open-console button open their
-  console pages. **Right-click** on the bar icon refreshes.
+  The open-console button (or `o`) opens the console page for what is in
+  view: an endpoint's own page for an endpoint. **Right-click** on the bar
+  icon refreshes.
 - **Keys** while it is open: arrows or `j`/`k` move (and past the last row,
   scroll to the end), `Enter` opens the row, `b` opens Billing,
   `Esc` or `Backspace` goes back (and closes from the overview), `s` stops or
@@ -54,10 +65,12 @@ It is **read-only** unless you turn on stop and start (below), and it never
 creates or deletes anything. Every call goes through `bin/runpod`, which
 runs read commands of Runpod's official CLI: `runpodctl user`,
 `pod list --all` (and `pod get` for each pod meant to be running, up to ten,
-since the list can trail a pod's real state), `serverless list`,
-`network-volume list`, `gpu list`, and
+since the list can trail a pod's real state), `serverless list` (and again
+with `--include-workers`; never `--include-template`), `network-volume list`,
+`global-volume list`, `gpu list`, and
 `billing pods|serverless|network-volume` for this month by day, which also
-gives each pod's cost. Days are Runpod's billing days, which run on UTC, and
+gives each pod's, endpoint's and volume's cost, and whether a volume is
+standard or high-performance. Only the fields the panel shows are passed on. Days are Runpod's billing days, which run on UTC, and
 its billing runs about an hour behind. The month "at this pace" is this
 month's total divided by the days so far, times the days in the month:
 arithmetic on Runpod's own numbers, not a forecast.

@@ -1,5 +1,29 @@
 # Changelog
 
+## 0.8.7 — 2026-12-13
+
+- Serverless endpoints and volumes have pages of their own, as pods do:
+  `Enter` on any row now opens a page in the panel instead of the console.
+  - An endpoint's page: workers up out of its maximum, spend today and this
+    month, its daily chart, each worker that is up (state, GPU, uptime), and
+    its GPUs, worker limits, idle timeout, scaling, data centers and id.
+    `o` opens that endpoint in the console, not the Serverless list.
+  - A volume's page: size, monthly price, this month's cost and chart, type,
+    data center and id.
+- The overview counts each endpoint's busy and running workers, read with
+  `serverless list --include-workers`. When that read fails, the endpoints
+  still show, without their workers.
+- Global volumes are listed under Storage, after the network volumes.
+- Fixed: serverless spend was not tied to its endpoint (runpodctl names it
+  `serverlessId`), so it counted in the totals but no endpoint could show it.
+- Fixed: a high-performance network volume was priced as standard, since
+  runpodctl's volume list leaves the type out. The type now comes from the
+  volume's billing, which splits standard and high-performance storage.
+- The helper passes on only the fields the panel shows for pods and
+  endpoints, so a later runpodctl that adds fields (environment variables,
+  say) adds nothing to what reaches the shell. It never asks for an
+  endpoint's container settings.
+
 ## 0.8.6 — 2026-12-13
 
 - Demo mode: with `~/.local/state/yamz8.runpod/demo.json` in place, the panel
