@@ -15,21 +15,6 @@ var MAX_TEXT = 80
 // Text from Runpod, made safe to show: strings and numbers only, control
 // characters turned to spaces, and cut to a length a row can hold. The QML
 // renders it as plain text as well.
-// A container image as a pod's page shows it: the image and its version,
-// without the build details a tag often carries after the version
-// ("runpod/pytorch:1.0.2-cu1281-torch280-ubuntu2404" is
-// "runpod/pytorch:1.0.2") or a digest. Tags that don't start with a version
-// ("latest", "dev") stay whole.
-function shortImage(name) {
-  var text = String(name || "").replace(/@sha256:[0-9a-f]+$/i, "")
-  var colon = text.lastIndexOf(":")
-  if (colon <= text.lastIndexOf("/"))
-    return text
-  var tag = text.slice(colon + 1)
-  var version = /^(v?\d+(?:\.\d+)*)-/.exec(tag)
-  return version ? text.slice(0, colon + 1) + version[1] : text
-}
-
 function cleanText(value, max) {
   if (typeof value !== "string" && typeof value !== "number")
     return ""
@@ -144,6 +129,34 @@ function gpuNames(list) {
   return names
 }
 
+// A share in whole percent, 0 to 100, or null.
+function percent(value) {
+  var n = amount(value)
+  return n === null || n < 0 ? null : Math.round(Math.min(100, n))
+}
+
+// How hard a running pod is working, from Runpod's usage read, in the
+// console's four gauges: CPU and RAM, and GPU and VRAM when it has a GPU.
+// Runpod counts CPU as 100 for each busy vCPU, so it is shared out over the
+// pod's vCPUs; without that count it cannot be told. A share Runpod did not
+// give is null; null as a whole when there is nothing to show.
+function podUsage(usage, gpu, vcpus) {
+  if (!usage || typeof usage !== "object")
+    return null
+  var hasGpu = gpu !== "" && gpu !== "CPU"
+  var cpu = amount(usage.cpu)
+  var out = {
+    hasGpu: hasGpu,
+    cpu: percent(cpu !== null && vcpus !== null ? cpu / vcpus : null),
+    memory: percent(usage.memory),
+    gpu: hasGpu ? percent(usage.gpu) : null,
+    gpuMemory: hasGpu ? percent(usage.gpuMemory) : null
+  }
+  if (out.cpu === null && out.memory === null && out.gpu === null && out.gpuMemory === null)
+    return null
+  return out
+}
+
 function normalizePods(list, names) {
   if (!Array.isArray(list))
     return null
@@ -153,18 +166,21 @@ function normalizePods(list, names) {
     if (!p || typeof p !== "object")
       continue
     var cost = amount(p.adjustedCostPerHr !== undefined && p.adjustedCostPerHr !== null ? p.adjustedCostPerHr : p.costPerHr)
+    var gpu = gpuLabel(p, names)
+    var status = podStatus(p)
     pods.push({
       id: cleanText(p.id, 40),
       name: cleanText(p.name) || cleanText(p.id, 40),
-      status: podStatus(p),
-      gpu: gpuLabel(p, names),
+      status: status,
+      gpu: gpu,
+      // Only a running pod is working.
+      usage: status === "running" ? podUsage(p.usage, gpu, gigabytes(p.vcpuCount)) : null,
       costPerHr: cost !== null && cost >= 0 ? cost : null,
       // runpodctl gives it only while the container runs.
       uptime: amount(p.uptimeSeconds) !== null && p.uptimeSeconds >= 0 ? amount(p.uptimeSeconds) : null,
       // What a stopped pod keeps paying for: its volume disk.
       storageMonthly: stoppedDiskMonthly(p),
       // For the pod's own page; each is blank when runpodctl leaves it out.
-      image: shortImage(cleanText(p.imageName || p.image, 80)),
       dataCenter: cleanText(p.dataCenterId || (p.machine && typeof p.machine === "object" ? p.machine.dataCenterId : ""), 20),
       containerDisk: gigabytes(p.containerDiskInGb),
       volumeDisk: gigabytes(p.volumeInGb),

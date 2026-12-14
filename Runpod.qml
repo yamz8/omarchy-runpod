@@ -1,6 +1,7 @@
 import QtQuick
 import QtQuick.Controls
 import QtQuick.Layouts
+import QtQuick.Shapes
 import Quickshell.Io
 import qs.Commons
 import qs.Commons as Commons
@@ -72,6 +73,13 @@ Panel {
   // panel's padding, so a row's highlight has room while every name, label
   // and section header starts on one edge.
   readonly property real gutter: Style.space(8)
+  // The usage gauges: their size and gap in a list, and the share at which
+  // one turns the accent colour.
+  readonly property real gaugeSize: Style.space(32)
+  readonly property real gaugeGap: Style.space(10)
+  // Every page's LAST 30 DAYS chart: the same height, under the header.
+  readonly property real chartHeight: Style.space(44)
+  readonly property int busyPercent: 85
   readonly property real sectionGap: Style.space(16)
 
   // Material Design glyphs from the Nerd Font, as the built-in panels use.
@@ -85,6 +93,10 @@ Panel {
   readonly property string glyphStart: "\u{F040A}"
   readonly property string glyphBilling: "\u{F0128}"
   readonly property string glyphBack: Commons.I18n.rightToLeft ? "\u{F0054}" : "\u{F004D}"
+  readonly property string glyphCpu: "\u{F035B}"
+  readonly property string glyphGpu: "\u{F08AE}"
+  readonly property string glyphMemory: "\u{F061A}"
+  readonly property string glyphVram: "\u{F0FB2}"
   readonly property string glyphMore: Commons.I18n.rightToLeft ? "\u{F0141}" : "\u{F0142}"
 
   property var account: null
@@ -253,8 +265,8 @@ Panel {
     }
     if (root.cursor >= root.rowCount)
       root.cursor = root.rowCount - 1;
-    if (root.recent && (root.selectedDay < 0 || root.selectedDay >= root.recent.today))
-      root.selectedDay = root.recent.today - 1;
+    if (root.recent && root.selectedDay >= root.recent.today)
+      root.selectedDay = -1;
   }
 
   // Into a page, remembering where we were; back comes out again.
@@ -270,8 +282,7 @@ Panel {
     root.page = name;
     root.pageId = id || "";
     root.cursor = cursorThere === undefined ? -1 : cursorThere;
-    if (root.recent)
-      root.selectedDay = root.recent.today - 1;
+    root.selectedDay = -1;
     flick.contentY = 0;
     Qt.callLater(root.scrollToCursor);
   }
@@ -420,6 +431,12 @@ Panel {
       return strings.t(root.actionVerb === "start" ? "action.starting" : "action.stopping");
     if (pod.id === root.actionErrorId && root.actionError !== "")
       return strings.t(Runpod.errorKey(root.actionError));
+    // A pod with usage rings is plainly running; the line keeps its room for
+    // what it runs on and how long.
+    if (pod.usage !== null)
+      return [pod.gpu, pod.uptime !== null ? root.uptimeText(pod.uptime) : ""].filter(function (s) {
+        return s !== "";
+      }).join(" · ");
     return root.podSummary(pod);
   }
 
@@ -455,7 +472,8 @@ Panel {
       var step = (event.key === Qt.Key_Left || event.key === Qt.Key_H) ? -1 : 1;
       if (Commons.I18n.rightToLeft)
         step = -step;
-      root.selectedDay = Math.max(0, Math.min(root.recent.today - 1, root.selectedDay + step));
+      // No day picked yet: the first press picks today.
+      root.selectedDay = root.selectedDay < 0 ? root.recent.today - 1 : Math.max(0, Math.min(root.recent.today - 1, root.selectedDay + step));
       return true;
     }
     if (event.key === Qt.Key_Down || event.key === Qt.Key_J) {
@@ -531,9 +549,16 @@ Panel {
     // they are old and why.
     if (root.errorCode !== "")
       return strings.t("hero.stale").arg(root.timeLabel(root.loadedAt));
-    if (root.summary.runningPods > 0)
-      return strings.tn("hero.running", root.summary.runningPods).arg(Commons.I18n.formatNumber(root.summary.runningPods)).arg(root.timeLabel(root.loadedAt));
-    return strings.t("hero.updated").arg(root.timeLabel(root.loadedAt));
+    // The balance and how long it lasts at the running pods' rate (their
+    // dots say which run); with nothing running, when it was read.
+    var parts = [];
+    if (root.summary.balance !== null)
+      parts.push(strings.t("hero.balance").arg(root.money(root.summary.balance)));
+    if (root.summary.runningPods > 0 && root.summary.hoursLeft !== null)
+      parts.push(strings.t("hero.lasts").arg(root.lastingText(root.summary.hoursLeft)));
+    if (root.summary.runningPods === 0)
+      parts.push(strings.t("hero.updated").arg(root.timeLabel(root.loadedAt)));
+    return parts.join(" · ");
   }
 
   readonly property string heroTitle: {
@@ -555,9 +580,10 @@ Panel {
       return root.overviewMeta;
     if (root.page === "deploy")
       return strings.t("page.deployMeta");
-    // A pod's page: its state and GPU; its uptime is the page's own number.
+    // A pod's page: its state, GPU and data center; its uptime is the
+    // page's own number.
     if (root.page === "pod")
-      return root.pagePod ? [strings.t("status." + root.pagePod.status), root.pagePod.gpu].filter(function (s) {
+      return root.pagePod ? [strings.t("status." + root.pagePod.status), root.pagePod.gpu, root.pagePod.dataCenter].filter(function (s) {
         return s !== "";
       }).join(" · ") : "";
     if (root.page === "endpoint")
@@ -938,37 +964,28 @@ Panel {
           visible: root.page === ""
           spacing: root.sectionGap
 
-          // Headline numbers. Shown from the first open, as dim dashes until
-          // the account loads, so the card has its shape at once. The third
-          // says how long the balance lasts while something spends, and
-          // what this month cost while nothing does.
-          Row {
-            width: parent.width
+          // The last 30 days' spend, as on every page: the total in the
+          // corner, or the day under the pointer. Opens Billing, which has
+          // the same chart with each day's split.
+          Section {
             visible: root.loaded || root.errorCode === ""
+            title: strings.t("card.last30")
+            value: !root.recent ? "" : overviewBars.hovered >= 0 ? strings.t("card.dayValue").arg(root.dayLabel(overviewBars.hovered)).arg(root.money(root.recent.days[overviewBars.hovered].total)) : root.money(root.recent.total)
 
-            Stat {
-              width: parent.width / 3
-              label: strings.t("stat.balance")
-              value: root.summary.balance === null ? "—" : root.money(root.summary.balance)
-              valueColor: !root.loaded ? root.dim : root.summary.lowBalance ? root.urgent : root.foreground
-              opensPage: root.loaded
-            }
+            DayBars {
+              id: overviewBars
 
-            Stat {
-              width: parent.width / 3
-              label: strings.t("stat.rate")
-              value: !root.loaded ? "—" : root.summary.spending ? root.perHour(root.summary.spendPerHr) : strings.t("stat.idle")
-              valueColor: root.summary.spending ? root.foreground : root.dim
-            }
+              width: parent.width
+              height: root.chartHeight
+              days: root.recent ? root.recent.days : []
+              max: root.recent ? root.recent.max : 0
+              todayIndex: root.recent ? root.recent.today - 1 : -1
 
-            Stat {
-              readonly property bool runway: root.summary.hoursLeft !== null
-
-              width: parent.width / 3
-              label: runway || !root.showSpent ? strings.t("stat.left") : strings.t("stat.month")
-              value: runway ? root.lastingText(root.summary.hoursLeft) : root.showSpent ? root.money(root.summary.spentMonth) : "—"
-              valueColor: runway ? root.levelColor(Runpod.runwayLevel(root.summary.hoursLeft, root.summary.lowBalance)) : root.showSpent ? root.foreground : root.dim
-              opensPage: !runway && root.showSpent
+              TapHandler {
+                enabled: root.loaded
+                cursorShape: Qt.PointingHandCursor
+                onTapped: root.openPage("billing")
+              }
             }
           }
 
@@ -986,6 +1003,9 @@ Panel {
           Section {
             visible: root.showPods
             title: root.pods.length > 0 ? strings.t("card.podsCount").arg(Commons.I18n.formatNumber(root.pods.length)) : strings.t("card.pods")
+            heads: root.pods.some(function (pod) {
+              return pod.usage !== null;
+            }) ? [strings.t("usage.load"), strings.t("usage.mem")] : []
 
             EmptyLine {
               visible: root.podsFailed
@@ -1007,6 +1027,7 @@ Panel {
                 title: modelData.name
                 meta: root.podMeta(modelData)
                 metaColor: root.podMetaColor(modelData)
+                usage: modelData.usage
                 trailing: (modelData.status === "running" || modelData.status === "starting") && modelData.costPerHr !== null ? root.perHour(modelData.costPerHr) : modelData.storageMonthly !== null ? root.perMonth(modelData.storageMonthly) : ""
                 trailingColor: modelData.status === "stopped" ? root.dim : root.foreground
                 actionKind: root.allowActions && modelData.id !== root.actionId ? Runpod.podAction(modelData) : ""
@@ -1115,22 +1136,24 @@ Panel {
           visible: root.page === "billing"
           spacing: root.sectionGap
 
-          // The same chart block as a pod's, endpoint's or volume's page: the
-          // day in hand (under the pointer, else the one the arrow keys
-          // picked, today to start with) and what it cost, in the corner.
+          // The same chart block as every page's: the 30 days' total in the
+          // corner, or the day in hand (under the pointer, else the one the
+          // arrow keys or a click picked) and what it cost.
           Section {
             visible: root.recent !== null
             title: strings.t("card.last30")
             value: {
+              if (!root.recent)
+                return "";
               var shown = bigBars.hovered >= 0 ? bigBars.hovered : root.selectedDay;
-              return root.recent && shown >= 0 ? strings.t("card.dayValue").arg(root.dayLabel(shown)).arg(root.money(root.recent.days[shown].total)) : "";
+              return shown >= 0 ? strings.t("card.dayValue").arg(root.dayLabel(shown)).arg(root.money(root.recent.days[shown].total)) : root.money(root.recent.total);
             }
 
             DayBars {
               id: bigBars
 
               width: parent.width
-              height: Style.space(48)
+              height: root.chartHeight
               stacked: true
               days: root.recent ? root.recent.days : []
               max: root.recent ? root.recent.max : 0
@@ -1149,7 +1172,20 @@ Panel {
               elide: Text.ElideRight
               visible: root.recentSplit
               readonly property int shown: bigBars.hovered >= 0 ? bigBars.hovered : root.selectedDay
-              readonly property var day: root.recent && shown >= 0 ? root.recent.days[shown] : null
+              // The day in hand, or the 30 days summed while none is.
+              readonly property var day: {
+                if (!root.recent)
+                  return null;
+                if (shown >= 0)
+                  return root.recent.days[shown];
+                var sum = { pods: 0, serverless: 0, storage: 0 };
+                for (var i = 0; i < root.recent.days.length; i++) {
+                  sum.pods += root.recent.days[i].pods;
+                  sum.serverless += root.recent.days[i].serverless;
+                  sum.storage += root.recent.days[i].storage;
+                }
+                return sum;
+              }
               text: {
                 if (!day)
                   return "";
@@ -1160,6 +1196,11 @@ Panel {
                 return parts.length > 0 ? parts.join(" · ") : strings.t("money").arg(Commons.I18n.formatNumber(0, 2));
               }
             }
+          }
+
+          RunpodRule {
+            visible: root.recent !== null
+            foreground: root.foreground
           }
 
           // This month's total and what it went to, when more than one kind
@@ -1226,6 +1267,35 @@ Panel {
             text: strings.t("page.podGone")
           }
 
+          Section {
+            visible: root.pagePod !== null && root.recent !== null
+            title: strings.t("card.last30")
+            // The 30 days' total, or the day under the pointer.
+            value: !root.pagePodRecent ? "" : podBars.hovered >= 0 ? strings.t("card.dayValue").arg(root.dayLabel(podBars.hovered)).arg(root.money(root.pagePodRecent.days[podBars.hovered])) : root.money(root.pagePodRecent.total)
+
+            DayBars {
+              id: podBars
+
+              width: parent.width
+              height: root.chartHeight
+              days: root.recent ? root.recent.days : []
+              series: root.pagePodRecent ? root.pagePodRecent.days : null
+              max: {
+                var top = 0;
+                if (root.pagePodRecent)
+                  for (var i = 0; i < root.pagePodRecent.days.length; i++)
+                    top = Math.max(top, root.pagePodRecent.days[i]);
+                return top;
+              }
+              todayIndex: root.recent ? root.recent.today - 1 : -1
+            }
+          }
+
+          RunpodRule {
+            visible: root.pagePod !== null && root.recent !== null
+            foreground: root.foreground
+          }
+
           Row {
             width: parent.width
             visible: root.pagePod !== null
@@ -1239,11 +1309,14 @@ Panel {
               valueColor: parent.up ? root.foreground : root.dim
             }
 
+            // Uptime while it runs; otherwise nothing, since the header
+            // already says what state it is in.
             Stat {
               width: parent.width / 3
-              label: root.pagePod && root.pagePod.status === "running" && root.pagePod.uptime !== null ? strings.t("stat.uptime") : strings.t("stat.status")
-              value: !root.pagePod ? "—" : root.pagePod.status === "running" && root.pagePod.uptime !== null ? root.uptimeText(root.pagePod.uptime, true) : strings.t("status." + root.pagePod.status)
-              valueColor: root.pagePod ? (root.pagePod.status === "error" ? root.urgent : root.statusColor(root.pagePod.status)) : root.dim
+              visible: root.pagePod !== null && root.pagePod.status === "running" && root.pagePod.uptime !== null
+              label: strings.t("stat.uptime")
+              value: visible ? root.uptimeText(root.pagePod.uptime, true) : ""
+              valueColor: root.statusColor("running")
             }
 
             Stat {
@@ -1252,11 +1325,6 @@ Panel {
               value: root.pagePodMonth ? root.money(root.pagePodMonth.total) : root.money(0)
               valueColor: root.pagePodMonth ? root.foreground : root.dim
             }
-          }
-
-          RunpodRule {
-            visible: root.pagePod !== null
-            foreground: root.foreground
           }
 
           // Stop or start, asked first, as on the overview's rows.
@@ -1281,27 +1349,54 @@ Panel {
             onActionClicked: root.activate(0)
           }
 
-          Section {
-            visible: root.pagePod !== null && root.recent !== null
-            title: strings.t("card.last30")
-            // The 30 days' total, or the day under the pointer.
-            value: !root.pagePodRecent ? "" : podBars.hovered >= 0 ? strings.t("card.dayValue").arg(root.dayLabel(podBars.hovered)).arg(root.money(root.pagePodRecent.days[podBars.hovered])) : root.money(root.pagePodRecent.total)
+          // The console's gauges, grouped as its list groups them: LOAD
+          // (CPU, and GPU when it has one) under the first stat, MEM (RAM,
+          // VRAM) under the second, each head over its rings as on the
+          // overview's rows.
+          Row {
+            id: podGauges
 
-            DayBars {
-              id: podBars
+            readonly property var usage: root.pagePod ? root.pagePod.usage : null
 
-              width: parent.width
-              height: Style.space(48)
-              days: root.recent ? root.recent.days : []
-              series: root.pagePodRecent ? root.pagePodRecent.days : null
-              max: {
-                var top = 0;
-                if (root.pagePodRecent)
-                  for (var i = 0; i < root.pagePodRecent.days.length; i++)
-                    top = Math.max(top, root.pagePodRecent.days[i]);
-                return top;
+            width: parent.width
+            visible: usage !== null
+
+            Repeater {
+              model: podGauges.usage ? [{
+                  head: strings.t("usage.load"),
+                  rings: podGauges.usage.hasGpu ? [[root.glyphCpu, podGauges.usage.cpu], [root.glyphGpu, podGauges.usage.gpu]] : [[root.glyphCpu, podGauges.usage.cpu]]
+                }, {
+                  head: strings.t("usage.mem"),
+                  rings: podGauges.usage.hasGpu ? [[root.glyphMemory, podGauges.usage.memory], [root.glyphVram, podGauges.usage.gpuMemory]] : [[root.glyphMemory, podGauges.usage.memory]]
+                }] : []
+
+              Column {
+                required property var modelData
+
+                width: podGauges.width / 3
+                spacing: Style.space(6)
+
+                PanelSectionHeader {
+                  text: modelData.head
+                  foreground: root.foreground
+                  fontFamily: root.fontFamily
+                }
+
+                Row {
+                  spacing: root.gaugeGap
+
+                  Repeater {
+                    model: modelData.rings
+
+                    UsageRing {
+                      required property var modelData
+
+                      glyph: modelData[0]
+                      value: modelData[1]
+                    }
+                  }
+                }
               }
-              todayIndex: root.recent ? root.recent.today - 1 : -1
             }
           }
 
@@ -1319,14 +1414,22 @@ Panel {
                 value: root.pagePod && root.pagePod.vcpus !== null && root.pagePod.memory !== null ? strings.t("detail.computeValue").arg(Commons.I18n.formatNumber(root.pagePod.vcpus)).arg(Commons.I18n.formatNumber(root.pagePod.memory)) : ""
               }
 
+              // While it runs, both disks on one line.
               InfoPair {
-                visible: root.pagePod !== null && root.pagePod.containerDisk !== null
+                readonly property var pod: root.pagePod
+                visible: pod !== null && pod.usage !== null && pod.containerDisk !== null && pod.volumeDisk !== null
+                label: strings.t("detail.disk")
+                value: visible ? strings.t("detail.diskValue").arg(Commons.I18n.formatNumber(pod.containerDisk)).arg(Commons.I18n.formatNumber(pod.volumeDisk)) : ""
+              }
+
+              InfoPair {
+                visible: root.pagePod !== null && root.pagePod.containerDisk !== null && !(root.pagePod.usage !== null && root.pagePod.volumeDisk !== null)
                 label: strings.t("detail.container")
                 value: root.pagePod && root.pagePod.containerDisk !== null ? strings.t("volume.size").arg(Commons.I18n.formatNumber(root.pagePod.containerDisk)) : ""
               }
 
               InfoPair {
-                visible: root.pagePod !== null && root.pagePod.volumeDisk !== null
+                visible: root.pagePod !== null && root.pagePod.volumeDisk !== null && !(root.pagePod.usage !== null && root.pagePod.containerDisk !== null)
                 label: strings.t("detail.volume")
                 value: {
                   var pod = root.pagePod;
@@ -1335,24 +1438,6 @@ Panel {
                   var size = strings.t("volume.size").arg(Commons.I18n.formatNumber(pod.volumeDisk));
                   return pod.storageMonthly !== null ? strings.t("detail.volumeStopped").arg(size).arg(root.perMonth(pod.storageMonthly)) : size;
                 }
-              }
-
-              InfoPair {
-                visible: value !== ""
-                label: strings.t("detail.dataCenter")
-                value: root.pagePod ? root.pagePod.dataCenter : ""
-              }
-
-              InfoPair {
-                visible: value !== ""
-                label: strings.t("detail.image")
-                value: root.pagePod ? root.pagePod.image : ""
-              }
-
-              InfoPair {
-                visible: value !== ""
-                label: strings.t("detail.id")
-                value: root.pagePod ? root.pagePod.id : ""
               }
             }
           }
@@ -1370,6 +1455,15 @@ Panel {
           EmptyLine {
             visible: root.pageEndpoint === null
             text: strings.t("page.endpointGone")
+          }
+
+          ItemMonth {
+            visible: root.pageEndpoint !== null && root.recent !== null
+          }
+
+          RunpodRule {
+            visible: root.pageEndpoint !== null && root.recent !== null
+            foreground: root.foreground
           }
 
           Row {
@@ -1397,15 +1491,6 @@ Panel {
               value: root.money(root.pageItemMonth ? root.pageItemMonth.total : 0)
               valueColor: root.pageItemMonth ? root.foreground : root.dim
             }
-          }
-
-          RunpodRule {
-            visible: root.pageEndpoint !== null
-            foreground: root.foreground
-          }
-
-          ItemMonth {
-            visible: root.pageEndpoint !== null && root.recent !== null
           }
 
           // Each worker that is up, as the console's Workers tab lists them.
@@ -1507,6 +1592,17 @@ Panel {
             text: strings.t("page.volumeGone")
           }
 
+          // runpodctl bills network volumes; a global volume's usage is not
+          // in it yet, so its page has no month to show.
+          ItemMonth {
+            visible: root.pageVolume !== null && root.pageVolume.kind === "network" && root.recent !== null
+          }
+
+          RunpodRule {
+            visible: root.pageVolume !== null && root.pageVolume.kind === "network" && root.recent !== null
+            foreground: root.foreground
+          }
+
           Row {
             width: parent.width
             visible: root.pageVolume !== null
@@ -1535,17 +1631,6 @@ Panel {
               value: parent.global ? "—" : root.money(root.pageItemMonth ? root.pageItemMonth.total : 0)
               valueColor: root.pageItemMonth ? root.foreground : root.dim
             }
-          }
-
-          RunpodRule {
-            visible: root.pageVolume !== null
-            foreground: root.foreground
-          }
-
-          // runpodctl bills network volumes; a global volume's usage is not
-          // in it yet, so its page has no month to show.
-          ItemMonth {
-            visible: root.pageVolume !== null && root.pageVolume.kind === "network" && root.recent !== null
           }
 
           Section {
@@ -1691,7 +1776,7 @@ Panel {
       id: itemBars
 
       width: parent.width
-      height: Style.space(48)
+      height: root.chartHeight
       days: root.recent ? root.recent.days : []
       series: root.pageItemRecent ? root.pageItemRecent.days : null
       max: {
@@ -1710,6 +1795,8 @@ Panel {
 
     property string title: ""
     property string value: ""
+    // Heads over the gauges at the end of the rows, one per gauge.
+    property var heads: []
 
     width: parent ? parent.width : 0
     spacing: Style.space(6)
@@ -1728,6 +1815,25 @@ Panel {
       Caption {
         visible: section.value !== ""
         text: section.value
+      }
+
+      Row {
+        visible: section.heads.length > 0
+        spacing: root.gaugeGap
+
+        Repeater {
+          model: section.heads
+
+          PanelSectionHeader {
+            required property var modelData
+
+            width: root.gaugeSize
+            horizontalAlignment: Text.AlignHCenter
+            text: modelData
+            foreground: root.foreground
+            fontFamily: root.fontFamily
+          }
+        }
       }
     }
   }
@@ -1750,12 +1856,17 @@ Panel {
     // waits for a yes.
     property string actionKind: ""
     property bool confirming: false
+    // A running pod's usage (see Runpod.podUsage), drawn as two rings the
+    // way Runpod's console draws them; null draws none.
+    property var usage: null
 
     signal actionClicked
 
     x: -root.gutter
     width: (parent ? parent.width : 0) + 2 * root.gutter
-    implicitHeight: rowBody.implicitHeight + Style.space(12)
+    // Gauges stand a hair taller than a name over its detail line, so a
+    // row with gauges takes a little less padding and matches the rest.
+    implicitHeight: rowBody.implicitHeight + (row.usage !== null && !row.confirming ? Style.space(10) : Style.space(12))
     hasCursor: root.cursor === row.rowIndex
     foreground: root.foreground
 
@@ -1825,9 +1936,30 @@ Panel {
         }
       }
 
+      // Two gauges under the list's LOAD and MEM heads: what the pod
+      // computes with (its GPU, or its CPU on a CPU pod) and that
+      // computer's memory (VRAM, or RAM). All four are on its page.
+      RowLayout {
+        Layout.alignment: Qt.AlignVCenter
+        visible: row.usage !== null && !row.confirming
+        spacing: root.gaugeGap
+
+        UsageRing {
+          glyph: row.usage && row.usage.hasGpu ? root.glyphGpu : root.glyphCpu
+          value: row.usage ? (row.usage.hasGpu ? row.usage.gpu : row.usage.cpu) : null
+        }
+
+        UsageRing {
+          glyph: row.usage && row.usage.hasGpu ? root.glyphVram : root.glyphMemory
+          value: row.usage ? (row.usage.hasGpu ? row.usage.gpuMemory : row.usage.memory) : null
+        }
+      }
+
       Text {
         Layout.alignment: Qt.AlignVCenter
-        visible: row.trailing !== "" && !row.confirming
+        // A pod with rings shows them in place of its price, which its own
+        // page and the spend rate still give.
+        visible: row.trailing !== "" && !row.confirming && row.usage === null
         textFormat: Text.PlainText
         text: row.trailing
         color: row.trailingColor
@@ -1867,6 +1999,93 @@ Panel {
           onClicked: row.actionClicked()
         }
       }
+    }
+  }
+
+  // One share of a running pod, as Runpod's console draws it: a gauge open
+  // at the bottom that fills with the share, what it measures in its upper
+  // half and the percent in its lower half. A share Runpod did not give
+  // draws an empty gauge and a dash.
+  component UsageRing: Item {
+    id: usageRing
+
+    property string glyph: ""
+    property var value: null
+    property real shown: usageRing.value === null ? 0 : usageRing.value
+    property real size: root.gaugeSize
+    readonly property real stroke: Math.max(2, usageRing.size / 14)
+    readonly property real radius: (usageRing.size - usageRing.stroke) / 2
+    // The gauge runs clockwise from lower left to lower right, leaving a
+    // quarter open at the bottom.
+    readonly property real startAngle: 135
+    readonly property real span: 270
+
+    implicitWidth: usageRing.size
+    implicitHeight: usageRing.size
+
+    Behavior on shown {
+      NumberAnimation { duration: Style.duration(240); easing.type: Easing.OutCubic }
+    }
+
+    Shape {
+      anchors.fill: parent
+      preferredRendererType: Shape.CurveRenderer
+
+      ShapePath {
+        strokeColor: Util.alpha(root.foreground, 0.16)
+        strokeWidth: usageRing.stroke
+        fillColor: "transparent"
+        capStyle: ShapePath.RoundCap
+
+        PathAngleArc {
+          centerX: usageRing.size / 2
+          centerY: usageRing.size / 2
+          radiusX: usageRing.radius
+          radiusY: usageRing.radius
+          startAngle: usageRing.startAngle
+          sweepAngle: usageRing.span
+        }
+      }
+
+      ShapePath {
+        // Quiet until the share is high, so colour means busy.
+        strokeColor: usageRing.shown < 0.5 ? "transparent" : usageRing.value !== null && usageRing.value >= root.busyPercent ? root.accent : Util.mix(root.foreground, root.surface, 0.45)
+        strokeWidth: usageRing.stroke
+        fillColor: "transparent"
+        capStyle: ShapePath.RoundCap
+
+        PathAngleArc {
+          centerX: usageRing.size / 2
+          centerY: usageRing.size / 2
+          radiusX: usageRing.radius
+          radiusY: usageRing.radius
+          startAngle: usageRing.startAngle
+          sweepAngle: usageRing.span * Math.max(0, Math.min(100, usageRing.shown)) / 100
+        }
+      }
+    }
+
+    // Centred on its ink, not its box, as the bar's own icons are.
+    OpticalGlyph {
+      x: (usageRing.size - width) / 2
+      y: usageRing.size * 0.37 - height / 2
+      width: usageRing.size * 0.34
+      height: usageRing.size * 0.34
+      text: usageRing.glyph
+      fontFamily: root.fontFamily
+      fontSize: Style.font.body
+      paintedSize: usageRing.size * 0.28
+      color: Util.alpha(root.foreground, 0.8)
+    }
+
+    Text {
+      anchors.horizontalCenter: parent.horizontalCenter
+      y: usageRing.size * 0.69 - height / 2
+      textFormat: Text.PlainText
+      text: usageRing.value === null ? "–" : strings.t("usage.percent").arg(Commons.I18n.formatNumber(usageRing.value))
+      color: root.foreground
+      font.family: root.fontFamily
+      font.pixelSize: Math.max(9, Math.round(usageRing.size * 0.26))
     }
   }
 
@@ -2114,7 +2333,9 @@ Panel {
         x: index * bars.slot + bars.gap / 2
         width: Math.max(1, bars.slot - bars.gap)
         height: bars.height
-        opacity: slotItem.dimmed ? 0.6 : 1
+        // On the stacked chart only the day in hand and today stand at full
+        // strength, as on a pod's chart, where they alone take the accent.
+        opacity: bars.stacked && bars.shown >= 0 && slotItem.index !== bars.shown && slotItem.index !== bars.todayIndex ? 0.4 : slotItem.dimmed ? 0.6 : 1
 
         Rectangle {
           anchors.bottom: parent.bottom

@@ -18,10 +18,6 @@
   "hero.error": "Not connected",
   "hero.updated": "Updated %1",
   "hero.stale": "Out of date · %1",
-  "hero.running": {
-    "one": "%1 pod running · %2",
-    "other": "%1 pods running · %2"
-  },
   "card.hours": {
     "one": "%1 hour",
     "other": "%1 hours"
@@ -49,9 +45,6 @@
   "error.timeout": "Runpod did not answer in time",
   "error.oversized": "Runpod's answer was too large",
   "error.generic": "Could not read your Runpod account",
-  "stat.balance": "BALANCE",
-  "stat.left": "LASTS",
-  "stat.idle": "Idle",
   "card.today": "Today",
   "card.month": "This month",
   "stock.none": "Sold out",
@@ -71,7 +64,6 @@
     "one": "up %1 day",
     "other": "up %1 days"
   },
-  "stat.rate": "SPEND RATE",
   "card.deploy": "DEPLOY",
   "gpu.community": "Community $%1",
   "gpu.communityOnly": "Community Cloud only",
@@ -95,7 +87,6 @@
   "stat.month": "THIS MONTH",
   "stat.price": "PRICE",
   "stat.uptime": "UPTIME",
-  "stat.status": "STATUS",
   "stat.disk": "DISK",
   "card.todayValue": "Today %1",
   "card.dayValue": "%1 · %2",
@@ -111,14 +102,13 @@
   "page.deploy": "Deploy",
   "page.deployMeta": "Secure and Community Cloud, per GPU",
   "page.podGone": "This pod is no longer on your account",
+  "usage.percent": "%1%",
   "detail.compute": "vCPU and memory",
   "detail.computeValue": "%1 vCPU · %2 GB",
   "detail.container": "Container disk",
   "detail.volume": "Volume disk",
   "detail.volumeStopped": "%1 · %2 while stopped",
   "detail.dataCenter": "Data center",
-  "detail.image": "Image",
-  "detail.id": "Pod ID",
   "action.stopTitle": "Stop this pod",
   "action.startTitle": "Start this pod",
   "action.stopHint": "Stops billing for the GPU; the volume disk stays",
@@ -176,5 +166,11 @@
   "volume.standard": "Standard",
   "volume.global": "Global volume",
   "stat.created": "CREATED",
-  "card.last30": "LAST 30 DAYS"
+  "card.last30": "LAST 30 DAYS",
+  "usage.load": "LOAD",
+  "usage.mem": "MEM",
+  "hero.balance": "%1 left",
+  "hero.lasts": "lasts %1",
+  "detail.disk": "Disk",
+  "detail.diskValue": "%1 GB container · %2 GB volume"
 }

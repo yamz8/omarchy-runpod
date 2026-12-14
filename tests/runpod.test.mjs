@@ -329,10 +329,27 @@ test("the Deploy board lists every GPU once, in stock first, cheapest first", ()
 })
 
 test("a pod carries what its page shows, blank when runpodctl leaves it out", () => {
-  const [pod] = r.normalizePods([{ id: "p1", name: "x", runtimeStatus: "running", imageName: "img:1\u0007", dataCenterId: "EU-RO-1", containerDiskInGb: 20, volumeInGb: 50, vcpuCount: 16, memoryInGb: 62.4 }], {})
-  assert.deepEqual([pod.image, pod.dataCenter, pod.containerDisk, pod.volumeDisk, pod.vcpus, pod.memory], ["img:1", "EU-RO-1", 20, 50, 16, 62])
+  const [pod] = r.normalizePods([{ id: "p1", name: "x", runtimeStatus: "running", dataCenterId: "EU-RO-1", containerDiskInGb: 20, volumeInGb: 50, vcpuCount: 16, memoryInGb: 62.4 }], {})
+  assert.deepEqual([pod.dataCenter, pod.containerDisk, pod.volumeDisk, pod.vcpus, pod.memory], ["EU-RO-1", 20, 50, 16, 62])
   const [bare] = r.normalizePods([{ id: "p2", runtimeStatus: "running", containerDiskInGb: "lots", volumeInGb: 0 }], {})
-  assert.deepEqual([bare.image, bare.dataCenter, bare.containerDisk, bare.volumeDisk, bare.vcpus], ["", "", null, null, null])
+  assert.deepEqual([bare.dataCenter, bare.containerDisk, bare.volumeDisk, bare.vcpus], ["", null, null, null])
+})
+
+test("a running pod carries the console's gauges: CPU and RAM, GPU and VRAM with a GPU", () => {
+  // Runpod counts 100 for each busy vCPU: 1216 on 32 vCPUs is 38%.
+  const usage = { cpu: 1216, memory: 22, gpu: 94, gpuMemory: 140 }
+  const [gpuPod] = r.normalizePods([{ id: "p1", runtimeStatus: "running", gpuId: "NVIDIA A100-SXM4-80GB", gpuCount: 1, vcpuCount: 32, usage }], {})
+  assert.deepEqual(plain(gpuPod.usage), { hasGpu: true, cpu: 38, memory: 22, gpu: 94, gpuMemory: 100 })
+  const [cpuPod] = r.normalizePods([{ id: "p2", runtimeStatus: "running", vcpuCount: 4, gpuCount: 0, usage: { cpu: 304, memory: 22, gpu: 50 } }], {})
+  assert.deepEqual(plain(cpuPod.usage), { hasGpu: false, cpu: 76, memory: 22, gpu: null, gpuMemory: null })
+  const [unsized] = r.normalizePods([{ id: "p6", runtimeStatus: "running", gpuCount: 0, usage: { cpu: 304, memory: 22 } }], {})
+  assert.deepEqual(plain(unsized.usage), { hasGpu: false, cpu: null, memory: 22, gpu: null, gpuMemory: null })
+  const [stopped] = r.normalizePods([{ id: "p3", desiredStatus: "EXITED", gpuCount: 0, vcpuCount: 4, usage }], {})
+  assert.equal(stopped.usage, null)
+  const [junk] = r.normalizePods([{ id: "p4", runtimeStatus: "running", gpuCount: 0, vcpuCount: 4, usage: { cpu: "busy", memory: -3 } }], {})
+  assert.equal(junk.usage, null)
+  const [none] = r.normalizePods([{ id: "p5", runtimeStatus: "running", gpuCount: 0 }], {})
+  assert.equal(none.usage, null)
 })
 
 test("a pod that cost under half a cent this month is left out of the ranking", () => {
@@ -393,14 +410,3 @@ test("each endpoint's and volume's month is kept for its page", () => {
   assert.equal(r.itemMonth(null, "storage", "v1"), null)
 })
 
-test("a pod's image shows as the image and its version", () => {
-  assert.equal(r.shortImage("runpod/pytorch:1.0.2-cu1281-torch280-ubuntu2404"), "runpod/pytorch:1.0.2")
-  assert.equal(r.shortImage("runpod/pytorch:2.4.0-py3.11-cuda12.4.1-devel-ubuntu22.04"), "runpod/pytorch:2.4.0")
-  assert.equal(r.shortImage("runpod/base:1.0.2-ubuntu2204"), "runpod/base:1.0.2")
-  assert.equal(r.shortImage("ghcr.io/me/app:v3.1-slim"), "ghcr.io/me/app:v3.1")
-  assert.equal(r.shortImage("me/app:latest"), "me/app:latest")
-  assert.equal(r.shortImage("me/app:1.2"), "me/app:1.2")
-  assert.equal(r.shortImage("localhost:5000/app"), "localhost:5000/app")
-  assert.equal(r.shortImage("me/app:1.0-x@sha256:abc123"), "me/app:1.0")
-  assert.equal(r.shortImage(""), "")
-})

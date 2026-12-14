@@ -183,6 +183,43 @@ reset
 check "unknown command is refused" "$("$here/bin/runpod" create p1 | jq -r .error.code)" USAGE
 check "and runs nothing" "$([[ -e $work/calls ]] && echo ran || echo none)" none
 
+# Usage comes from Runpod's GraphQL API, through a stand-in curl that keeps
+# its command line and what it read on stdin.
+cat >"$work/bin/curl" <<'FAKE'
+#!/bin/bash
+printf '%s\n' "$*" >"$FAKE_DIR/curl-args"
+cat >"$FAKE_DIR/curl-stdin"
+for a in "$@"; do [[ $a == @* ]] && cp "${a#@}" "$FAKE_DIR/curl-data"; done
+cat "$FAKE_DIR/graphql"
+FAKE
+chmod +x "$work/bin/curl"
+reset
+rm -f "$work"/curl-*
+printf '%s' '[{"id":"p1","name":"train","desiredStatus":"RUNNING","costPerHr":0.69},{"id":"p2","name":"idle","desiredStatus":"EXITED"}]' >"$work/pods"
+printf '%s' '{"id":"p1","runtimeStatus":"running","uptimeSeconds":60}' >"$work/pod-get-p1"
+printf '%s' '{"data":{"p0":{"id":"p1","runtime":{"container":{"cpuPercent":38,"memoryPercent":22,"extra":1},"gpus":[{"gpuUtilPercent":90,"memoryUtilPercent":60},{"gpuUtilPercent":98,"memoryUtilPercent":80}]}}}}' >"$work/graphql"
+out=$(RUNPOD_API_KEY=test_key_1234567890 "$here/bin/runpod" summary)
+check "a running pod carries its usage, GPUs averaged" "$(jq -c '.data.pods[0].usage' <<<"$out")" '{"cpu":38,"memory":22,"gpu":94,"gpuMemory":70}'
+check "a stopped pod is not asked about" "$(jq -c '.data.pods[1].usage' <<<"$out")" null
+check "the query asks only for the running pod" "$(jq -r .query "$work/curl-data" | grep -o 'podId: "[a-z0-9]*"' | tr '\n' ' ')" 'podId: "p1" '
+check "the key is never on curl's command line" "$(grep -c test_key_1234567890 "$work/curl-args")" 0
+check "it reaches curl on stdin, as a header" "$(grep -c 'header = "Authorization: Bearer test_key_1234567890"' "$work/curl-stdin")" 1
+check "only Runpod's API is asked, over HTTPS only" "$(grep -o "https://[^ ]*\|=https" "$work/curl-args" | tr '\n' ' ')" "=https https://api.runpod.io/graphql "
+reset
+rm -f "$work"/curl-*
+printf '%s' '[{"id":"p1","name":"train","desiredStatus":"RUNNING"}]' >"$work/pods"
+printf '%s' '{"id":"p1","runtimeStatus":"running"}' >"$work/pod-get-p1"
+printf '%s' 'not json' >"$work/graphql"
+out=$(RUNPOD_API_KEY=test_key_1234567890 "$here/bin/runpod" summary)
+check "an unreadable usage answer still shows the pods, without usage" "$(jq -c '[.data.pods[0].name, .data.pods[0].usage]' <<<"$out")" '["train",null]'
+rm -f "$work"/curl-*
+out=$(RUNPOD_API_KEY='bad key; rm' "$here/bin/runpod" summary)
+check "a key that is not a key is never sent" "$([[ -e $work/curl-args ]] && echo sent || echo none)" none
+rm -f "$work"/curl-*
+out=$("$here/bin/runpod" summary)
+check "without a key, usage is not asked for" "$([[ -e $work/curl-args ]] && echo sent || echo none)" none
+rm "$work/bin/curl"
+
 reset
 mkdir -p "$work/home/.local/state/yamz8.runpod"
 cp "$here/docs/demo-data.json" "$work/home/.local/state/yamz8.runpod/demo.json"

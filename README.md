@@ -12,12 +12,16 @@ Your [Runpod](https://www.runpod.io) account from the Omarchy bar.
   the balance drops below a threshold (default $5) or a pod is in an error
   state.
 - **Click:** a panel built like Omarchy's own, in your theme's colours, that
-  speaks the console's language. It opens on an overview that leads with
-  three numbers: balance, spend rate, and how long the balance lasts (in the
-  theme's warning colour under a day, urgent under two hours), or this
-  month's spend while nothing runs. Then, in the order of the console's
+  speaks the console's language. Every page opens the same way: a header,
+  then a chart of the last 30 days' spend at the same height and place,
+  with their total in its corner (or the day under the pointer). On the
+  overview the header gives the balance and how long it lasts, and a click
+  on the chart opens Billing. Then, in the order of the console's
   sidebar: every pod (status, GPU, how long it has been up, price per hour,
-  or for a stopped pod what its disk still costs a month), your serverless
+  or for a stopped pod what its disk still costs a month; a running pod
+  shows how hard it is working instead of its price, with two of the
+  console's gauges under LOAD and MEM: GPU and VRAM, or CPU and RAM on a CPU
+  pod), your serverless
   endpoints (how many workers are up and busy), and Storage (each network
   volume, its size, data center and monthly cost, then each global volume). While nothing runs, Deploy lists six common GPUs one line
   each, with the console's three-bar stock meter and its Secure Cloud
@@ -33,14 +37,16 @@ Your [Runpod](https://www.runpod.io) account from the Omarchy bar.
   ![The Billing, pod and Deploy pages (made-up account)](docs/pages.png)
 
   - **Billing:** a chart of the last 30 days split by kind, whose days
-    `←`/`→` walk, with the day in hand in its corner; and what each pod cost
+    `←`/`→` walk (or a click picks), with the day in hand in its corner; and what each pod cost
     this month, most first, under the month's total (split by kind when
     more than one cost something).
-  - **A pod:** its price, uptime and cost this month, a chart of its last
-    30 days (with their total), and its details (vCPU and memory, disks, data center, image, id; its GPU is in the header),
+  - **A pod:** a chart of its last 30 days; its price, uptime and cost this
+    month; while it runs, its gauges grouped as the console's list groups
+    them, LOAD (CPU and GPU) and MEM (RAM and VRAM); and its details (vCPU and memory, and disks; its
+    GPU and data center are in the header),
     with stop or start when that is turned on.
-  - **A serverless endpoint:** workers up out of the most it may run, spend
-    today and this month, a chart of its last 30 days, each worker that is up (busy,
+  - **A serverless endpoint:** a chart of its last 30 days, workers up out
+    of the most it may run, spend today and this month, each worker that is up (busy,
     idle, starting, waiting for a GPU or unhealthy, with its GPU and
     uptime), and its details (GPUs, workers, idle timeout, scaling, data
     centers, id). Never its container settings: those carry the endpoint's
@@ -65,13 +71,25 @@ It is **read-only** unless you turn on stop and start (below), and it never
 creates or deletes anything. Every call goes through `bin/runpod`, which
 runs read commands of Runpod's official CLI: `runpodctl user`,
 `pod list --all` (and `pod get` for each pod meant to be running, up to ten,
-since the list can trail a pod's real state), `serverless list` (and again
+since the list can trail a pod's real state, and it gives the pod's vCPUs,
+memory and container disk), `serverless list` (and again
 with `--include-workers`; never `--include-template`), `network-volume list`,
 `global-volume list`, `gpu list`, and
 `billing pods|serverless|network-volume` by day, for the last 30 days and
 the whole of this month, which also gives each pod's, endpoint's and
-volume's cost, and whether a volume is standard or high-performance. Only
-the fields the panel shows are passed on. The charts show the last 30 days,
+volume's cost, and whether a volume is standard or high-performance.
+
+One read goes around `runpodctl`, because runpodctl 3.2.0 does not report
+it: how busy each running pod is. For up to ten running pods, `bin/runpod`
+sends one read-only query to Runpod's GraphQL API at
+`https://api.runpod.io/graphql` (CPU and RAM, GPU and VRAM, in
+percent), with the same API key runpodctl uses. The key goes to `curl` in a
+header through stdin, never on a command line other processes can see, and
+only over HTTPS to that one address. With no pod running nothing is sent,
+and if the read fails the pods simply show no rings. Runpod counts CPU as
+100% for each busy vCPU, so the panel shares it out over the pod's vCPUs.
+
+Only the fields the panel shows are passed on. The charts show the last 30 days,
 so they are never half empty early in a month; every total still says this
 month, as Runpod's billing does. Days are Runpod's billing days, which run
 on UTC, and its billing runs about an hour behind.
@@ -123,8 +141,9 @@ omarchy bar put yamz8.runpod --section right
 
 ## Privacy and network
 
-The widget talks to Runpod's API only through `runpodctl`, every
-`refreshMinutes` and when you open the card. It sets
+The widget talks to Runpod's API through `runpodctl`, plus the one GraphQL
+query above while pods run, every `refreshMinutes` and when you open the
+card. It sets
 `RUNPOD_NO_UPDATE_CHECK=1` so runpodctl does not also check GitHub for
 updates. Your account email and id are dropped before the answer reaches the
 shell, and everything shown is rendered as plain text.

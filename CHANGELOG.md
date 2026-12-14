@@ -1,5 +1,48 @@
 # Changelog
 
+## 0.8.12 — 2026-12-14
+
+- A running pod shows how hard it is working with the console's gauges,
+  open at the bottom with the icon and percent inside. A gauge stays quiet
+  until its share reaches 85%, then takes the accent colour, so colour
+  means busy.
+  - On the overview, two per pod, under LOAD and MEM heads beside PODS: GPU
+    and VRAM, or CPU and RAM on a CPU pod. They take the place of the pod's
+    price (its page and the spend rate still give it), and its detail line
+    drops the word "Running" (the gauges say it).
+  - On its page, grouped as the console's list groups them: LOAD (CPU, and
+    GPU when it has one) and MEM (RAM, VRAM), each head over its rings as on
+    the overview. While it runs, its two disks share one Disk line.
+- A pod's page is shorter: its details keep vCPU and memory and its disks,
+  and drop the image and the pod's id (the console, a click away, has
+  both).
+  - Disk has no gauge: Runpod's API does not report it.
+- Every page opens the same way: the header, then the last 30 days' chart
+  at one height and in one place, so only what is under it changes as you
+  move between pages. Its corner always means the same: the 30 days' total,
+  or the day under the pointer (on Billing, also the day the arrow keys or
+  a click picked; nothing is picked until then, and nothing is faded).
+  - The overview's chart takes the place of its three numbers. Its header
+    gives the balance and how long it lasts at the running pods' rate
+    (with nothing running, when it was read). The spend rate stays in the
+    bar's tooltip; a click on the chart opens Billing.
+  - A pod's, endpoint's and volume's stats move under the chart.
+  - A stopped pod's page no longer repeats its state under the stats: the
+    header says it.
+- A pod's data center moves from its details to its page's header, beside
+  its state and GPU.
+- On the Billing chart, once a day is in hand, only it and today stand at
+  full strength, the rest faded.
+- runpodctl 3.2.0 does not report usage, so this is the one read that goes
+  around it: a read-only query to Runpod's GraphQL API with the same key,
+  sent to `https://api.runpod.io/graphql` only, the key in a header through
+  stdin, and only while a pod runs. If it fails, the rings are left out.
+- Runpod counts CPU as 100% per busy vCPU; the panel shares it out over the
+  pod's vCPUs, which `pod get` now passes on, together with its memory and
+  container disk, so a real pod's page shows them too.
+- The demo's running pods show usage from a loop sweep (the A100's GPU) and
+  a Blender render (the CPU pod's CPU).
+
 ## 0.8.11 — 2026-12-14
 
 - The Billing page is shorter and says each thing once:
@@ -24,6 +67,8 @@
   and the CPU pods (EUR-IS-1), and daily costs worked out from each pod's
   price and disk sizes, including a stopped pod's volume disk at $0.20/GB a
   month.
+- The demo pods are named after Omarchy themes (jade-horse, matte-black,
+  everforest, solitude), and its "today" is Monday 14 December.
 
 ## 0.8.10 — 2026-12-14
 

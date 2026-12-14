@@ -1,7 +1,8 @@
 #!/bin/bash
 # The only way the Runpod plugin talks to Runpod. It runs commands of
-# Runpod's official CLI (runpodctl) and answers with one JSON object on
-# stdout:
+# Runpod's official CLI (runpodctl), plus one read-only query to Runpod's
+# GraphQL API for how busy running pods are (see "usage" below), and answers
+# with one JSON object on stdout:
 #
 #   runpod summary      balance, spend per hour, pods, serverless endpoints
 #                       and their workers, network and global volumes, spend
@@ -132,10 +133,50 @@ summary)
     wait
     files=()
     for i in "${!running[@]}"; do files+=("$tmp/pod-$i"); done
-    jq -cs '[.[] | select(type == "object" and (.id | type) == "string") | {id, runtimeStatus, uptimeSeconds}]' "${files[@]}" >"$tmp/details" 2>/dev/null || printf '[]' >"$tmp/details"
+    jq -cs '[.[] | select(type == "object" and (.id | type) == "string") | {id, runtimeStatus, uptimeSeconds, vcpuCount, memoryInGb, containerDiskInGb}]' "${files[@]}" >"$tmp/details" 2>/dev/null || printf '[]' >"$tmp/details"
+  fi
+  # Usage: how hard each running pod is working (CPU, memory, GPU and GPU
+  # memory, in percent), which runpodctl 3.2.0 does not report. CPU comes as
+  # Runpod counts it, 100 for each busy vCPU; the panel divides it by the
+  # pod's vCPUs. This is the
+  # one read that goes around runpodctl: a read-only GraphQL query to
+  # Runpod's own API, with the key runpodctl uses. The key goes to curl in a
+  # header through stdin, never on a command line other processes can see,
+  # and only to https://api.runpod.io. Best-effort: without it the pods show
+  # no usage.
+  printf '[]' >"$tmp/usage"
+  if ((${#running[@]} > 0)) && command -v curl >/dev/null 2>&1; then
+    key=${RUNPOD_API_KEY:-}
+    if [[ -z $key && -r $HOME/.runpod/config.toml ]]; then
+      key=$(sed -nE "s/^[[:space:]]*apikey[[:space:]]*=[[:space:]]*[\"']?([^\"']*)[\"']?[[:space:]]*\$/\1/p" "$HOME/.runpod/config.toml" | head -n 1)
+    fi
+    if [[ $key =~ ^[A-Za-z0-9_-]{10,200}$ ]]; then
+      query='{'
+      for i in "${!running[@]}"; do
+        query+=" p$i: pod(input: {podId: \"${running[$i]}\"}) { id runtime { container { cpuPercent memoryPercent } gpus { gpuUtilPercent memoryUtilPercent } } }"
+      done
+      query+=' }'
+      jq -cn --arg q "$query" '{query: $q}' >"$tmp/query"
+      printf 'header = "Authorization: Bearer %s"\n' "$key" |
+        timeout 20 curl -sS --proto '=https' --max-time 15 -K - -H 'Content-Type: application/json' \
+          --data-binary @"$tmp/query" https://api.runpod.io/graphql 2>/dev/null |
+        head -c "$MAX_BYTES" >"$tmp/usage-raw"
+      jq -c 'def pct: if type == "number" and . >= 0 and . < 100000 then . else null end;
+        def mean($a): ($a | map(pct) | map(select(. != null))) as $v | if ($v | length) == 0 then null else ($v | add / length) end;
+        [.data // {} | if type == "object" then .[] else empty end
+          | select(type == "object" and (.id | type) == "string" and (.runtime | type) == "object")
+          | .runtime as $r
+          | (if ($r.container | type) == "object" then $r.container else {} end) as $c
+          | (if ($r.gpus | type) == "array" then [$r.gpus[0:16][] | select(type == "object")] else [] end) as $g
+          | {id, cpu: ($c.cpuPercent | pct), memory: ($c.memoryPercent | pct),
+             gpu: mean($g | map(.gpuUtilPercent)), gpuMemory: mean($g | map(.memoryUtilPercent))}]' \
+        "$tmp/usage-raw" >"$tmp/usage" 2>/dev/null || printf '[]' >"$tmp/usage"
+    fi
+    unset key
   fi
   jq -cn \
     --slurpfile details "$tmp/details" \
+    --slurpfile usage "$tmp/usage" \
     --arg today "$(date -u +%Y-%m-%d)" \
     --arg thisMonth "$(date -u +%Y-%m-)" \
     --slurpfile user "$tmp/user" \
@@ -166,14 +207,19 @@ summary)
     def fresh($x): ($details[0] // []) as $d | if ($x | type) == "array" then $x | map(
         if type == "object" then
           . as $p | ([$d[] | select(.id == $p.id)][0]) as $g
-          | if $g == null then . else . + {runtimeStatus: ($g.runtimeStatus // .runtimeStatus), uptimeSeconds: ($g.uptimeSeconds // .uptimeSeconds)} end
+          | (if $g == null then . else . + {runtimeStatus: ($g.runtimeStatus // .runtimeStatus), uptimeSeconds: ($g.uptimeSeconds // .uptimeSeconds),
+              vcpuCount: ($g.vcpuCount // .vcpuCount), memoryInGb: ($g.memoryInGb // .memoryInGb),
+              containerDiskInGb: ($g.containerDiskInGb // .containerDiskInGb)} end)
+          | ([($usage[0] // [])[] | select(.id == $p.id)][0]) as $u
+          | if $u == null then . else . + {usage: ($u | del(.id))} end
         else . end) else $x end;
     # Only what the panel shows passes on: a later runpodctl that adds a
     # field (environment variables, say) adds nothing here.
     def keep: with_entries(select(.value != null));
-    def pod: {id, name, desiredStatus, runtimeStatus, imageName, image, gpuId, gpuTypeId, gpuCount,
+    def pod: {id, name, desiredStatus, runtimeStatus, gpuId, gpuTypeId, gpuCount,
         volumeInGb, containerDiskInGb, costPerHr, adjustedCostPerHr, uptimeSeconds, dataCenterId,
         vcpuCount, memoryInGb,
+        usage: (if (.usage | type) == "object" then .usage | {cpu, memory, gpu, gpuMemory} | keep else null end),
         gpu: (if (.gpu | type) == "object" then .gpu | {id, displayName, count} | keep else null end),
         machine: (if (.machine | type) == "object" then .machine | {dataCenterId, gpuTypeId, gpuDisplayName} | keep else null end)} | keep;
     def staff($id): if ($workers[0] | type) == "array"

@@ -18,11 +18,16 @@
     "costPerHr": 2.19,
     "uptimeSeconds": 4800,
     "volumeInGb": 40,
-    "imageName": "runpod/pytorch:1.0.2-cu1281-torch280-ubuntu2404",
     "dataCenterId": "EUR-IS-1",
     "containerDiskInGb": 30,
     "vcpuCount": 32,
-    "memoryInGb": 125
+    "memoryInGb": 125,
+    "usage": {
+     "cpu": 1216,
+     "memory": 22,
+     "gpu": 94,
+     "gpuMemory": 71
+    }
    },
    {
     "id": "s2x6bv9mc4tj8p",
@@ -33,11 +38,14 @@
     "costPerHr": 0.56,
     "uptimeSeconds": 2700,
     "volumeInGb": 0,
-    "imageName": "runpod/base:1.0.2-ubuntu2204",
     "dataCenterId": "EUR-IS-1",
     "containerDiskInGb": 40,
     "vcpuCount": 16,
-    "memoryInGb": 32
+    "memoryInGb": 32,
+    "usage": {
+     "cpu": 1536,
+     "memory": 58
+    }
    },
    {
     "id": "c4t8yp2hz6ke0b",
@@ -47,7 +55,6 @@
     "gpuCount": 0,
     "costPerHr": 1.12,
     "volumeInGb": 0,
-    "imageName": "runpod/base:1.0.2-ubuntu2204",
     "dataCenterId": "EUR-IS-1",
     "containerDiskInGb": 40,
     "vcpuCount": 32,
@@ -62,7 +69,6 @@
     "gpuCount": 1,
     "costPerHr": 1.09,
     "volumeInGb": 40,
-    "imageName": "runpod/pytorch:1.0.2-cu1281-torch280-ubuntu2404",
     "dataCenterId": "EUR-IS-1",
     "containerDiskInGb": 30,
     "vcpuCount": 16,
