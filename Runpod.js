@@ -15,6 +15,21 @@ var MAX_TEXT = 80
 // Text from Runpod, made safe to show: strings and numbers only, control
 // characters turned to spaces, and cut to a length a row can hold. The QML
 // renders it as plain text as well.
+// A container image as a pod's page shows it: the image and its version,
+// without the build details a tag often carries after the version
+// ("runpod/pytorch:1.0.2-cu1281-torch280-ubuntu2404" is
+// "runpod/pytorch:1.0.2") or a digest. Tags that don't start with a version
+// ("latest", "dev") stay whole.
+function shortImage(name) {
+  var text = String(name || "").replace(/@sha256:[0-9a-f]+$/i, "")
+  var colon = text.lastIndexOf(":")
+  if (colon <= text.lastIndexOf("/"))
+    return text
+  var tag = text.slice(colon + 1)
+  var version = /^(v?\d+(?:\.\d+)*)-/.exec(tag)
+  return version ? text.slice(0, colon + 1) + version[1] : text
+}
+
 function cleanText(value, max) {
   if (typeof value !== "string" && typeof value !== "number")
     return ""
@@ -149,7 +164,7 @@ function normalizePods(list, names) {
       // What a stopped pod keeps paying for: its volume disk.
       storageMonthly: stoppedDiskMonthly(p),
       // For the pod's own page; each is blank when runpodctl leaves it out.
-      image: cleanText(p.imageName || p.image, 80),
+      image: shortImage(cleanText(p.imageName || p.image, 80)),
       dataCenter: cleanText(p.dataCenterId || (p.machine && typeof p.machine === "object" ? p.machine.dataCenterId : ""), 20),
       containerDisk: gigabytes(p.containerDiskInGb),
       volumeDisk: gigabytes(p.volumeInGb),
@@ -612,12 +627,6 @@ function summarize(data, lowBalance) {
     monthStorage: amount(d.monthStorage),
     month: month,
     recent: recentBilling(d.billDays, d.today),
-    // The month so far per day, and the month at that pace: Runpod's own
-    // totals divided out, never a forecast of anything else.
-    dailyAverage: spentMonth !== null && month ? spentMonth / month.today : null,
-    // One day is too little to project a month from, so the pace waits for
-    // the second.
-    pace: spentMonth !== null && month && month.today >= 2 ? spentMonth / month.today * month.count : null,
     gpus: normalizeGpus(d.gpus),
     board: gpuBoard(d.gpus)
   }

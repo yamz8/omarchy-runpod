@@ -24,20 +24,20 @@ Your [Runpod](https://www.runpod.io) account from the Omarchy bar.
   price; the line in hand adds Community Cloud's.
 - **Billing:** the chart button in the corner (or `b`, the balance, or
   `omarchy-shell yamz8.runpod billing`) opens Billing, as Runpod's console
-  keeps it under your account rather than beside Pods. The ✕ in its place
-  closes it.
+  keeps it under your account rather than beside Pods. Like any page, the
+  arrow in its corner (or `Esc`) comes back.
 - **Pages:** `Enter` or a click on any row (a pod, an endpoint, a volume or
   a GPU) opens its page inside the panel; `Esc` or `Backspace` (or the arrow
   in its corner) comes back.
 
   ![The Billing, pod and Deploy pages (made-up account)](docs/pages.png)
 
-  - **Billing:** this month, the daily average and the month at that pace
-    (from the second day of the month); a chart of the last 30 days split
-    by kind, whose days `←`/`→` walk; the split bar; and what each pod cost this month,
-    most first.
+  - **Billing:** a chart of the last 30 days split by kind, whose days
+    `←`/`→` walk, with the day in hand in its corner; and what each pod cost
+    this month, most first, under the month's total (split by kind when
+    more than one cost something).
   - **A pod:** its price, uptime and cost this month, a chart of its last
-    30 days (with their total), and its details (GPU, vCPU and memory, disks, data center, image, id),
+    30 days (with their total), and its details (vCPU and memory, disks, data center, image, id; its GPU is in the header),
     with stop or start when that is turned on.
   - **A serverless endpoint:** workers up out of the most it may run, spend
     today and this month, a chart of its last 30 days, each worker that is up (busy,
@@ -74,9 +74,7 @@ volume's cost, and whether a volume is standard or high-performance. Only
 the fields the panel shows are passed on. The charts show the last 30 days,
 so they are never half empty early in a month; every total still says this
 month, as Runpod's billing does. Days are Runpod's billing days, which run
-on UTC, and its billing runs about an hour behind. The month "at this pace" is this
-month's total divided by the days so far, times the days in the month:
-arithmetic on Runpod's own numbers, not a forecast.
+on UTC, and its billing runs about an hour behind.
 
 Monthly storage costs use the rates in Runpod's data-center catalog, the
 same in every data center: $0.20/GB for a stopped pod's volume disk, and
@@ -156,8 +154,12 @@ While the file is there, nothing asks Runpod and stop and start change
 nothing. `docs/demo-data.json` is modelled on how the plugin's author uses
 Runpod: rendering animated loops and intros for Omarchy themes, in bursts
 around each render. Loop builds and sweeps ran on GPU pods (an A100 SXM, an
-L40S); Blender renders and ffmpeg encodes ran on CPU pods. Names and ids are made up; prices are Runpod's catalog
-prices, read on 14 December 2026.
+L40S); Blender renders and ffmpeg encodes ran on CPU pods. Names, ids, the
+balance and the hours each pod ran are made up. The rest follows Runpod's
+catalog and pricing docs, read on 14 December 2026: each GPU's price, vCPUs
+and memory, a data center that offers all of them (EUR-IS-1), and daily
+costs worked out from those prices and Runpod's disk rates, a stopped pod's
+volume disk included.
 
 ## License
 

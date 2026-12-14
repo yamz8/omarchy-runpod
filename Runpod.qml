@@ -84,7 +84,6 @@ Panel {
   readonly property string glyphStop: "\u{F04DB}"
   readonly property string glyphStart: "\u{F040A}"
   readonly property string glyphBilling: "\u{F0128}"
-  readonly property string glyphClose: "\u{F0156}"
   readonly property string glyphBack: Commons.I18n.rightToLeft ? "\u{F0054}" : "\u{F004D}"
   readonly property string glyphMore: Commons.I18n.rightToLeft ? "\u{F0141}" : "\u{F0142}"
 
@@ -551,14 +550,16 @@ Panel {
     return strings.t("hero.title");
   }
   readonly property string heroMeta: {
-    // The Billing page keeps the overview's line, so the header holds still
-    // as the corner button flips between them.
+    // The Billing page keeps the overview's line: it is the account's.
     if (root.page === "billing")
       return root.overviewMeta;
     if (root.page === "deploy")
       return strings.t("page.deployMeta");
+    // A pod's page: its state and GPU; its uptime is the page's own number.
     if (root.page === "pod")
-      return root.pagePod ? root.podSummary(root.pagePod) : "";
+      return root.pagePod ? [strings.t("status." + root.pagePod.status), root.pagePod.gpu].filter(function (s) {
+        return s !== "";
+      }).join(" · ") : "";
     if (root.page === "endpoint")
       return root.pageEndpoint ? [strings.t("page.serverless"), root.workersLine(root.pageEndpoint, true)].filter(function (s) {
         return s !== "";
@@ -575,6 +576,24 @@ Panel {
   readonly property bool showSplit: root.kindAmounts.filter(function (v) {
     return v > 0.005;
   }).length > 1
+  // Whether the last 30 days went to more than one kind: the Billing chart's
+  // by-kind line shows for the whole window then, or not at all.
+  readonly property bool recentSplit: {
+    if (!root.recent)
+      return false;
+    var sums = [0, 0, 0];
+    for (var i = 0; i < root.recent.days.length; i++) {
+      sums[0] += root.recent.days[i].pods;
+      sums[1] += root.recent.days[i].serverless;
+      sums[2] += root.recent.days[i].storage;
+    }
+    return sums.filter(function (v) {
+      return v > 0.005;
+    }).length > 1;
+  }
+  // Billing's BY POD list, which carries the month's total when there is no
+  // split to show.
+  readonly property bool billByPod: root.month !== null && root.month.pods.length > 0
 
   // How long a pod has been up: minutes, then hours, then days. "up 41
   // min" in a row's detail line; bare ("41 min") under an UPTIME label.
@@ -842,11 +861,9 @@ Panel {
           meta: root.heroMeta
           foreground: root.foreground
           fontFamily: root.fontFamily
-          // The Billing page is the overview's other side, as GoDaddy's
-          // settings are: it keeps the mark, and the corner's Billing tile
-          // turns into a cross that closes it. Pod and Deploy pages go back
-          // with an arrow instead.
-          iconComponent: root.page === "" || root.page === "billing" ? markIcon : backIcon
+          // Every page, Billing included, goes back with an arrow in the
+          // mark's place, and offers the console in the corner.
+          iconComponent: root.page === "" ? markIcon : backIcon
 
           trailingControl: Component {
             Row {
@@ -861,11 +878,11 @@ Panel {
               }
 
               HeroButton {
-                visible: root.page === "" || root.page === "billing"
-                glyph: root.page === "billing" ? root.glyphClose : root.glyphBilling
-                tooltip: root.page === "billing" ? strings.t("button.back") : strings.t("button.billing")
+                visible: root.page === ""
+                glyph: root.glyphBilling
+                tooltip: strings.t("button.billing")
                 fontFamily: root.fontFamily
-                onClicked: root.page === "billing" ? root.back() : root.openPage("billing")
+                onClicked: root.openPage("billing")
               }
             }
           }
@@ -1098,73 +1115,22 @@ Panel {
           visible: root.page === "billing"
           spacing: root.sectionGap
 
-          Row {
-            width: parent.width
-
-            Stat {
-              width: parent.width / 3
-              label: strings.t("stat.month")
-              value: root.showSpent ? root.money(root.summary.spentMonth) : "—"
-            }
-
-            Stat {
-              width: parent.width / 3
-              label: strings.t("stat.average")
-              value: root.summary.dailyAverage !== null ? root.money(root.summary.dailyAverage) : "—"
-            }
-
-            Stat {
-              width: parent.width / 3
-              label: strings.t("stat.pace")
-              value: root.summary.pace !== null ? root.money(root.summary.pace) : "—"
-              valueColor: root.dim
-            }
-          }
-
-          RunpodRule {
-            foreground: root.foreground
-          }
-
+          // The same chart block as a pod's, endpoint's or volume's page: the
+          // day in hand (under the pointer, else the one the arrow keys
+          // picked, today to start with) and what it cost, in the corner.
           Section {
             visible: root.recent !== null
             title: strings.t("card.last30")
-            // Runpod's billing days run on UTC and about an hour behind.
-            value: strings.t("card.billingLag")
-
-            // The day in hand: the one under the pointer, else the one the
-            // arrow keys picked, today to start with, and what it went to.
-            RowLayout {
-              width: parent.width
-              spacing: Style.space(8)
-
-              readonly property int shown: bigBars.hovered >= 0 ? bigBars.hovered : root.selectedDay
-              readonly property var day: root.recent && shown >= 0 ? root.recent.days[shown] : null
-
-              Text {
-                Layout.fillWidth: true
-                textFormat: Text.PlainText
-                elide: Text.ElideRight
-                text: parent.day ? root.dayLabel(parent.shown) : ""
-                color: root.foreground
-                font.family: root.fontFamily
-                font.pixelSize: Style.font.bodySmall
-              }
-
-              Text {
-                textFormat: Text.PlainText
-                text: parent.day ? root.money(parent.day.total) : ""
-                color: root.foreground
-                font.family: root.fontFamily
-                font.pixelSize: Style.font.bodySmall
-                font.bold: true
-              }
+            value: {
+              var shown = bigBars.hovered >= 0 ? bigBars.hovered : root.selectedDay;
+              return root.recent && shown >= 0 ? strings.t("card.dayValue").arg(root.dayLabel(shown)).arg(root.money(root.recent.days[shown].total)) : "";
             }
 
             DayBars {
               id: bigBars
 
               width: parent.width
-              height: Style.space(96)
+              height: Style.space(48)
               stacked: true
               days: root.recent ? root.recent.days : []
               max: root.recent ? root.recent.max : 0
@@ -1175,35 +1141,13 @@ Panel {
               }
             }
 
-            // Days of the month under the chart, a week apart, as a quiet
-            // axis.
-            Item {
-              width: parent.width
-              height: axisProbe.implicitHeight
-
-              Caption {
-                id: axisProbe
-
-                visible: false
-                text: "0"
-              }
-
-              Repeater {
-                model: root.recent ? [0, 7, 14, 21, root.recent.count - 1] : []
-
-                Caption {
-                  required property var modelData
-
-                  x: Math.max(0, Math.min(parent.width - implicitWidth, (modelData + 0.5) * bigBars.slot - implicitWidth / 2))
-                  text: root.recent ? Commons.I18n.formatNumber(root.recent.days[modelData].day) : ""
-                }
-              }
-            }
-
-            // What the day in hand went to, by kind, with its amounts.
+            // What the day in hand went to, by kind, when the 30 days went to
+            // more than one kind. Decided for the whole window, so walking
+            // the days never changes the page's height.
             Caption {
               width: parent.width
               elide: Text.ElideRight
+              visible: root.recentSplit
               readonly property int shown: bigBars.hovered >= 0 ? bigBars.hovered : root.selectedDay
               readonly property var day: root.recent && shown >= 0 ? root.recent.days[shown] : null
               text: {
@@ -1218,17 +1162,22 @@ Panel {
             }
           }
 
+          // This month's total and what it went to, when more than one kind
+          // cost something (a single kind's bar would only repeat the total,
+          // which BY POD carries then), or when there is no BY POD to carry it.
           Section {
-            visible: root.showSpent
-            title: strings.t("card.billing")
-            value: root.showSpent ? strings.t("card.monthTotal").arg(root.money(root.summary.spentMonth)) : ""
+            visible: root.showSpent && (root.showSplit || !root.billByPod)
+            title: strings.t("card.thisMonth")
+            value: root.showSpent ? root.money(root.summary.spentMonth) : ""
 
             SplitBar {
+              visible: root.showSplit
               width: parent.width
               amounts: root.kindAmounts
             }
 
             KindLegend {
+              visible: root.showSplit
               width: parent.width
               amounts: root.kindAmounts
               showAll: true
@@ -1238,8 +1187,9 @@ Panel {
           // What each pod cost this month, most first, as bars against the
           // most expensive one. A pod still on the account opens its page.
           Section {
-            visible: root.month !== null && root.month.pods.length > 0
+            visible: root.billByPod
             title: strings.t("card.byPod")
+            value: root.showSpent && !root.showSplit ? strings.t("card.monthTotal").arg(root.money(root.summary.spentMonth)) : ""
 
             Repeater {
               id: billPodRepeater
@@ -1362,12 +1312,6 @@ Panel {
             Column {
               width: parent.width
               spacing: Style.space(4)
-
-              InfoPair {
-                visible: value !== ""
-                label: strings.t("detail.gpu")
-                value: root.pagePod ? root.pagePod.gpu : ""
-              }
 
               InfoPair {
                 visible: root.pagePod !== null && root.pagePod.vcpus !== null && root.pagePod.memory !== null

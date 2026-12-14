@@ -303,16 +303,6 @@ test("a missing or odd today gives no month", () => {
   assert.equal(r.monthBilling("nope", "2026-12-12").max, 0)
 })
 
-test("the daily average and the month at that pace come from Runpod's own total", () => {
-  const s = r.summarize({ spentMonth: 24, today: "2026-12-12", billDays: [] }, 5)
-  assert.equal(s.dailyAverage, 2)
-  assert.equal(s.pace, 62)
-  const none = r.summarize({ spentMonth: null, today: "2026-12-12" }, 5)
-  assert.equal(none.dailyAverage, null)
-  assert.equal(none.pace, null)
-  assert.equal(r.summarize({ spentMonth: 24 }, 5).pace, null)
-})
-
 test("how long the balance lasts turns warning under a day and urgent under two hours", () => {
   assert.equal(r.runwayLevel(100, false), "")
   assert.equal(r.runwayLevel(23, false), "warning")
@@ -343,12 +333,6 @@ test("a pod carries what its page shows, blank when runpodctl leaves it out", ()
   assert.deepEqual([pod.image, pod.dataCenter, pod.containerDisk, pod.volumeDisk, pod.vcpus, pod.memory], ["img:1", "EU-RO-1", 20, 50, 16, 62])
   const [bare] = r.normalizePods([{ id: "p2", runtimeStatus: "running", containerDiskInGb: "lots", volumeInGb: 0 }], {})
   assert.deepEqual([bare.image, bare.dataCenter, bare.containerDisk, bare.volumeDisk, bare.vcpus], ["", "", null, null, null])
-})
-
-test("the pace waits for the second day of the month", () => {
-  assert.equal(r.summarize({ spentMonth: 3, today: "2026-12-01", billDays: [] }, 5).pace, null)
-  assert.equal(r.summarize({ spentMonth: 3, today: "2026-12-01", billDays: [] }, 5).dailyAverage, 3)
-  assert.equal(r.summarize({ spentMonth: 4, today: "2026-12-02", billDays: [] }, 5).pace, 62)
 })
 
 test("a pod that cost under half a cent this month is left out of the ranking", () => {
@@ -407,4 +391,16 @@ test("each endpoint's and volume's month is kept for its page", () => {
   assert.equal(r.itemMonth(m, "storage", "v1").total, 0.3)
   assert.equal(r.itemMonth(m, "storage", "e1"), null)
   assert.equal(r.itemMonth(null, "storage", "v1"), null)
+})
+
+test("a pod's image shows as the image and its version", () => {
+  assert.equal(r.shortImage("runpod/pytorch:1.0.2-cu1281-torch280-ubuntu2404"), "runpod/pytorch:1.0.2")
+  assert.equal(r.shortImage("runpod/pytorch:2.4.0-py3.11-cuda12.4.1-devel-ubuntu22.04"), "runpod/pytorch:2.4.0")
+  assert.equal(r.shortImage("runpod/base:1.0.2-ubuntu2204"), "runpod/base:1.0.2")
+  assert.equal(r.shortImage("ghcr.io/me/app:v3.1-slim"), "ghcr.io/me/app:v3.1")
+  assert.equal(r.shortImage("me/app:latest"), "me/app:latest")
+  assert.equal(r.shortImage("me/app:1.2"), "me/app:1.2")
+  assert.equal(r.shortImage("localhost:5000/app"), "localhost:5000/app")
+  assert.equal(r.shortImage("me/app:1.0-x@sha256:abc123"), "me/app:1.0")
+  assert.equal(r.shortImage(""), "")
 })

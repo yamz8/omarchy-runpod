@@ -1,5 +1,30 @@
 # Changelog
 
+## 0.8.11 — 2026-12-14
+
+- The Billing page is shorter and says each thing once:
+  - The row of three numbers (this month, daily average, at this pace) is
+    gone, and with it the daily average and pace.
+  - This month's total sits at the head of BY POD. The split by kind, under
+    THIS MONTH, shows only when more than one kind cost something.
+  - Its chart is the same block as a pod's page has: the same height, with
+    the day in hand and its amount in the corner (the UTC note and the axis
+    are gone). Under it, the day's split by kind shows only when the last 30
+    days went to more than one kind, so walking the days never changes the
+    page's height.
+  - It goes back with the arrow like every other page; the ✕ is gone.
+- A pod's page no longer repeats itself: the GPU row (it is in the header)
+  and the uptime in the header (it is the page's own number) are gone.
+  Its image shows as the image and its version (`runpod/pytorch:1.0.2`),
+  without the build details after the version that made the line run long.
+- With the demo data, the overview, Billing and pod pages now come out the
+  same height to within a few pixels.
+- The demo data is checked against Runpod's catalog and pricing docs: the
+  A100 SXM's and L40S's vCPUs and memory, a data center that offers both
+  and the CPU pods (EUR-IS-1), and daily costs worked out from each pod's
+  price and disk sizes, including a stopped pod's volume disk at $0.20/GB a
+  month.
+
 ## 0.8.10 — 2026-12-14
 
 - The demo data follows a real rendering workflow instead of a sample of
