@@ -1198,11 +1198,6 @@ Panel {
             }
           }
 
-          RunpodRule {
-            visible: root.recent !== null
-            foreground: root.foreground
-          }
-
           // This month's total and what it went to, when more than one kind
           // cost something (a single kind's bar would only repeat the total,
           // which BY POD carries then), or when there is no BY POD to carry it.
@@ -1291,11 +1286,6 @@ Panel {
             }
           }
 
-          RunpodRule {
-            visible: root.pagePod !== null && root.recent !== null
-            foreground: root.foreground
-          }
-
           Row {
             width: parent.width
             visible: root.pagePod !== null
@@ -1312,10 +1302,11 @@ Panel {
             // Uptime while it runs; otherwise nothing, since the header
             // already says what state it is in.
             Stat {
+              readonly property bool shown: root.pagePod !== null && root.pagePod.status === "running" && root.pagePod.uptime !== null
               width: parent.width / 3
-              visible: root.pagePod !== null && root.pagePod.status === "running" && root.pagePod.uptime !== null
+              opacity: shown ? 1 : 0
               label: strings.t("stat.uptime")
-              value: visible ? root.uptimeText(root.pagePod.uptime, true) : ""
+              value: shown ? root.uptimeText(root.pagePod.uptime, true) : ""
               valueColor: root.statusColor("running")
             }
 
@@ -1349,52 +1340,47 @@ Panel {
             onActionClicked: root.activate(0)
           }
 
-          // The console's gauges, grouped as its list groups them: LOAD
-          // (CPU, and GPU when it has one) under the first stat, MEM (RAM,
-          // VRAM) under the second, each head over its rings as on the
-          // overview's rows.
+          // The console's gauges, each named, across the page: four for a
+          // GPU pod, two under the first stats for a CPU pod.
           Row {
             id: podGauges
 
             readonly property var usage: root.pagePod ? root.pagePod.usage : null
+            readonly property var rings: {
+              var u = podGauges.usage;
+              if (!u)
+                return [];
+              var out = [[root.glyphCpu, strings.t("usage.cpu"), u.cpu]];
+              if (u.hasGpu)
+                out.push([root.glyphGpu, strings.t("usage.gpu"), u.gpu]);
+              out.push([root.glyphMemory, strings.t("usage.ram"), u.memory]);
+              if (u.hasGpu)
+                out.push([root.glyphVram, strings.t("usage.vram"), u.gpuMemory]);
+              return out;
+            }
 
             width: parent.width
-            visible: usage !== null
+            visible: rings.length > 0
 
             Repeater {
-              model: podGauges.usage ? [{
-                  head: strings.t("usage.load"),
-                  rings: podGauges.usage.hasGpu ? [[root.glyphCpu, podGauges.usage.cpu], [root.glyphGpu, podGauges.usage.gpu]] : [[root.glyphCpu, podGauges.usage.cpu]]
-                }, {
-                  head: strings.t("usage.mem"),
-                  rings: podGauges.usage.hasGpu ? [[root.glyphMemory, podGauges.usage.memory], [root.glyphVram, podGauges.usage.gpuMemory]] : [[root.glyphMemory, podGauges.usage.memory]]
-                }] : []
+              model: podGauges.rings
 
-              Column {
+              RowLayout {
                 required property var modelData
 
-                width: podGauges.width / 3
-                spacing: Style.space(6)
+                width: podGauges.width / Math.max(3, podGauges.rings.length)
+                spacing: Style.space(8)
 
-                PanelSectionHeader {
-                  text: modelData.head
-                  foreground: root.foreground
-                  fontFamily: root.fontFamily
+                UsageRing {
+                  glyph: modelData[0]
+                  value: modelData[2]
                 }
 
-                Row {
-                  spacing: root.gaugeGap
-
-                  Repeater {
-                    model: modelData.rings
-
-                    UsageRing {
-                      required property var modelData
-
-                      glyph: modelData[0]
-                      value: modelData[1]
-                    }
-                  }
+                PanelSectionHeader {
+                  Layout.fillWidth: true
+                  text: modelData[1]
+                  foreground: root.foreground
+                  fontFamily: root.fontFamily
                 }
               }
             }
@@ -1459,11 +1445,6 @@ Panel {
 
           ItemMonth {
             visible: root.pageEndpoint !== null && root.recent !== null
-          }
-
-          RunpodRule {
-            visible: root.pageEndpoint !== null && root.recent !== null
-            foreground: root.foreground
           }
 
           Row {
@@ -1596,11 +1577,6 @@ Panel {
           // in it yet, so its page has no month to show.
           ItemMonth {
             visible: root.pageVolume !== null && root.pageVolume.kind === "network" && root.recent !== null
-          }
-
-          RunpodRule {
-            visible: root.pageVolume !== null && root.pageVolume.kind === "network" && root.recent !== null
-            foreground: root.foreground
           }
 
           Row {
@@ -2335,7 +2311,7 @@ Panel {
         height: bars.height
         // On the stacked chart only the day in hand and today stand at full
         // strength, as on a pod's chart, where they alone take the accent.
-        opacity: bars.stacked && bars.shown >= 0 && slotItem.index !== bars.shown && slotItem.index !== bars.todayIndex ? 0.4 : slotItem.dimmed ? 0.6 : 1
+        opacity: bars.stacked && slotItem.index !== bars.shown && slotItem.index !== bars.todayIndex ? 0.4 : slotItem.dimmed ? 0.6 : 1
 
         Rectangle {
           anchors.bottom: parent.bottom

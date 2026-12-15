@@ -10,9 +10,8 @@
     and VRAM, or CPU and RAM on a CPU pod. They take the place of the pod's
     price (its page and the spend rate still give it), and its detail line
     drops the word "Running" (the gauges say it).
-  - On its page, grouped as the console's list groups them: LOAD (CPU, and
-    GPU when it has one) and MEM (RAM, VRAM), each head over its rings as on
-    the overview. While it runs, its two disks share one Disk line.
+  - On its page, all of them, each named, across the page under its
+    stats. While it runs, its two disks share one Disk line.
 - A pod's page is shorter: its details keep vCPU and memory and its disks,
   and drop the image and the pod's id (the console, a click away, has
   both).
@@ -21,18 +20,19 @@
   at one height and in one place, so only what is under it changes as you
   move between pages. Its corner always means the same: the 30 days' total,
   or the day under the pointer (on Billing, also the day the arrow keys or
-  a click picked; nothing is picked until then, and nothing is faded).
+  a click picked).
   - The overview's chart takes the place of its three numbers. Its header
     gives the balance and how long it lasts at the running pods' rate
     (with nothing running, when it was read). The spend rate stays in the
     bar's tooltip; a click on the chart opens Billing.
   - A pod's, endpoint's and volume's stats move under the chart.
   - A stopped pod's page no longer repeats its state under the stats: the
-    header says it.
+    header says it, and its other numbers keep their columns.
+  - No rule under the chart: space alone parts it from what follows.
 - A pod's data center moves from its details to its page's header, beside
   its state and GPU.
-- On the Billing chart, once a day is in hand, only it and today stand at
-  full strength, the rest faded.
+- On the Billing chart only today and the day in hand stand at full
+  strength, the rest faded.
 - runpodctl 3.2.0 does not report usage, so this is the one read that goes
   around it: a read-only query to Runpod's GraphQL API with the same key,
   sent to `https://api.runpod.io/graphql` only, the key in a header through
