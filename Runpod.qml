@@ -80,8 +80,6 @@ Panel {
   // Every page's LAST 30 DAYS chart: the same height, under the header.
   readonly property real chartHeight: Style.space(44)
   readonly property int busyPercent: 85
-  // A pod page's Telemetry dials.
-  readonly property real dialSize: Style.space(64)
   readonly property real sectionGap: Style.space(16)
 
   // Material Design glyphs from the Nerd Font, as the built-in panels use.
@@ -1293,68 +1291,51 @@ Panel {
             }
           }
 
-          // While it runs: the console's Telemetry dials, large, in one row,
-          // GPU first, each named under it.
-          Row {
-            id: podDials
-
-            readonly property var usage: root.pagePod ? root.pagePod.usage : null
-            readonly property var dials: {
-              var u = podDials.usage;
-              if (!u)
-                return [];
-              return u.hasGpu ? [[strings.t("usage.gpu"), u.gpu], [strings.t("usage.vram"), u.gpuMemory], [strings.t("usage.cpu"), u.cpu], [strings.t("usage.ram"), u.memory]] : [[strings.t("usage.cpu"), u.cpu], [strings.t("usage.ram"), u.memory]];
-            }
+          // A few quiet lines under the chart, no heading: how hard it is
+          // working while it runs, and what it has.
+          Column {
+            readonly property var pod: root.pagePod
 
             width: parent.width
-            visible: dials.length > 0
+            visible: pod !== null
+            spacing: Style.space(4)
 
-            Repeater {
-              model: podDials.dials
-
-              Column {
-                required property var modelData
-
-                width: podDials.width / podDials.dials.length
-                spacing: Style.space(6)
-
-                UsageRing {
-                  anchors.horizontalCenter: parent.horizontalCenter
-                  size: root.dialSize
-                  value: modelData[1]
-                }
-
-                PanelSectionHeader {
-                  width: parent.width
-                  horizontalAlignment: Text.AlignHCenter
-                  text: modelData[0]
-                  foreground: root.foreground
-                  fontFamily: root.fontFamily
-                }
+            InfoPair {
+              readonly property var u: parent.pod ? parent.pod.usage : null
+              visible: u !== null
+              label: strings.t("detail.usage")
+              value: {
+                if (!u)
+                  return "";
+                var cells = u.hasGpu ? [["usage.gpu", u.gpu], ["usage.vram", u.gpuMemory], ["usage.cpu", u.cpu], ["usage.ram", u.memory]] : [["usage.cpu", u.cpu], ["usage.ram", u.memory]];
+                return cells.map(function (c) {
+                  return strings.t("detail.usagePart").arg(strings.t(c[0])).arg(c[1] === null ? "–" : strings.t("usage.percent").arg(Commons.I18n.formatNumber(c[1])));
+                }).join(" · ");
               }
             }
-          }
 
-          // Stop or start, asked first, as on the overview's rows.
-          Row_ {
-            id: podActionRow
-
-            visible: root.pageHasAction || (root.pagePod !== null && (root.pagePod.id === root.actionId || root.pagePod.id === root.actionErrorId))
-            rowIndex: 0
-            glyphText: root.pagePod && Runpod.podAction(root.pagePod) === "start" ? root.glyphStart : root.glyphStop
-            title: root.pagePod && Runpod.podAction(root.pagePod) === "start" ? strings.t("action.startTitle") : strings.t("action.stopTitle")
-            meta: {
-              var pod = root.pagePod;
-              if (!pod)
-                return "";
-              if (pod.id === root.pendingId || pod.id === root.actionId || (pod.id === root.actionErrorId && root.actionError !== ""))
-                return root.podMeta(pod);
-              return Runpod.podAction(pod) === "start" ? (pod.costPerHr !== null ? strings.t("action.startHint").arg(root.perHour(pod.costPerHr)) : "") : strings.t("action.stopHint");
+            InfoPair {
+              readonly property var pod: parent.pod
+              visible: pod !== null && pod.vcpus !== null && pod.memory !== null
+              label: strings.t("detail.compute")
+              value: visible ? strings.t("detail.computeValue").arg(Commons.I18n.formatNumber(pod.vcpus)).arg(Commons.I18n.formatNumber(pod.memory)) : ""
             }
-            metaColor: root.pagePod ? root.podMetaColor(root.pagePod) : root.dim
-            actionKind: root.pageHasAction ? Runpod.podAction(root.pagePod) : ""
-            confirming: root.pagePod !== null && root.pagePod.id === root.pendingId
-            onActionClicked: root.activate(0)
+
+            InfoPair {
+              readonly property var pod: parent.pod
+              visible: pod !== null && (pod.containerDisk !== null || pod.volumeDisk !== null)
+              label: strings.t("detail.disk")
+              value: {
+                if (!visible)
+                  return "";
+                var parts = [];
+                if (pod.containerDisk !== null)
+                  parts.push(strings.t("detail.container").arg(Commons.I18n.formatNumber(pod.containerDisk)));
+                if (pod.volumeDisk !== null)
+                  parts.push(strings.t("detail.volume").arg(Commons.I18n.formatNumber(pod.volumeDisk)));
+                return parts.join(" · ");
+              }
+            }
           }
         }
 
@@ -1918,10 +1899,7 @@ Panel {
     property var value: null
     property real shown: usageRing.value === null ? 0 : usageRing.value
     property real size: root.gaugeSize
-    // A large dial names itself underneath, so it drops the glyph and
-    // centres its percent, as the console's Telemetry dials do.
-    readonly property bool large: usageRing.size > root.gaugeSize * 1.5
-    readonly property real stroke: usageRing.large ? Math.max(3, usageRing.size / 16) : Math.max(2, usageRing.size / 14)
+    readonly property real stroke: Math.max(2, usageRing.size / 14)
     readonly property real radius: (usageRing.size - usageRing.stroke) / 2
     // The gauge runs clockwise from lower left to lower right, leaving a
     // quarter open at the bottom.
@@ -1975,7 +1953,6 @@ Panel {
 
     // Centred on its ink, not its box, as the bar's own icons are.
     OpticalGlyph {
-      visible: !usageRing.large
       x: (usageRing.size - width) / 2
       y: usageRing.size * 0.37 - height / 2
       width: usageRing.size * 0.34
@@ -1989,13 +1966,12 @@ Panel {
 
     Text {
       anchors.horizontalCenter: parent.horizontalCenter
-      y: (usageRing.large ? 0.5 : 0.69) * usageRing.size - height / 2
+      y: usageRing.size * 0.69 - height / 2
       textFormat: Text.PlainText
       text: usageRing.value === null ? "–" : strings.t("usage.percent").arg(Commons.I18n.formatNumber(usageRing.value))
       color: root.foreground
       font.family: root.fontFamily
-      font.pixelSize: usageRing.large ? Math.round(usageRing.size * 0.24) : Math.max(9, Math.round(usageRing.size * 0.26))
-      font.bold: usageRing.large
+      font.pixelSize: Math.max(9, Math.round(usageRing.size * 0.26))
     }
   }
 

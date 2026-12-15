@@ -183,7 +183,10 @@ function normalizePods(list, names) {
       // For the pod's own page header, blank when runpodctl leaves it out;
       // its vCPUs share out the CPU gauge.
       dataCenter: cleanText(p.dataCenterId || (p.machine && typeof p.machine === "object" ? p.machine.dataCenterId : ""), 20),
-      vcpus: gigabytes(p.vcpuCount)
+      vcpus: gigabytes(p.vcpuCount),
+      memory: gigabytes(p.memoryInGb),
+      containerDisk: gigabytes(p.containerDiskInGb),
+      volumeDisk: gigabytes(p.volumeInGb)
     })
   }
   pods.sort(function (a, b) {

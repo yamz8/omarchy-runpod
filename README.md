@@ -42,8 +42,8 @@ Your [Runpod](https://www.runpod.io) account from the Omarchy bar.
     more than one cost something).
   - **A pod:** one line under its name (its GPU, price and uptime, or that
     it is stopped and what its disk costs a month); a chart of its last 30
-    days; and under it, while it runs, the console's Telemetry dials, large
-    and in one row (GPU, VRAM, CPU and RAM, or CPU and RAM on a CPU pod). The rest is in the console, a click away. Stop or start shows
+    days; and under it a few quiet lines: its usage while it runs (GPU,
+    VRAM, CPU and RAM), its vCPU and memory, and its disks. The rest is in the console, a click away. Stop or start shows
     when that is turned on.
   - **A serverless endpoint:** a chart of its last 30 days, workers up out
     of the most it may run, spend today and this month, each worker that is up (busy,

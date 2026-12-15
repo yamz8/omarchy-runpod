@@ -11,13 +11,12 @@
     price (its page and the spend rate still give it), and its detail line
     drops the word "Running" (the gauges say it).
   - Disk has no gauge: Runpod's API does not report it.
-- A pod's page is its header, its chart and, under the chart while it
-  runs, the console's Telemetry dials (large, in one row, GPU first, each
-  named under it, the percent inside). The header
+- A pod's page is its header, its chart and, under the chart, three quiet
+  lines with no heading: Usage while it runs (`GPU 94% · VRAM 71% · CPU 38%
+  · RAM 22%`), vCPU and memory, and Disk. The header
   says it all in one line: `A100 SXM · $2.19/hr · up 1 h` while it runs,
-  `Stopped · L40S · $8.00/mo` while it does not. Its stats, details (vCPU
-  and memory, disks, image, id) and data center are gone; the console, a
-  click away, has them all.
+  `Stopped · L40S · $8.00/mo` while it does not. Its stats, image, id and
+  data center are gone; the console, a click away, has them.
 - Every page opens the same way: the header, then the last 30 days' chart
   at one height and in one place, so only what is under it changes as you
   move between pages. Its corner always means the same: the 30 days' total,
