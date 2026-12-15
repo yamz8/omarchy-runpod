@@ -164,33 +164,22 @@ Panel {
   // The day the Billing page reads out: today until an arrow key or the
   // pointer picks another.
   property int selectedDay: -1
-  // Which share a running pod's usage graph shows: an index into podMetrics.
-  property int podMetric: 0
-  // A running pod's usage graph, when there is any history to draw: the
-  // shares it can show (GPU first, as Telemetry has them), each a label key,
-  // its 24 slots and its value now.
-  readonly property var podMetrics: {
+  // A running pod's usage graph, when there is any history to draw: each
+  // share with a read, as [label key, its 24 slots, its value now, colour,
+  // dashed]. Compute and its memory share a colour, GPU in the accent and
+  // CPU in the text colour; the memory of each is the dashed line.
+  readonly property var podSeries: {
     var pod = root.pagePod;
     if (!pod || pod.status !== "running" || !pod.history)
       return [];
     var h = pod.history, u = pod.usage || {};
-    var all = [["usage.gpu", h.gpu, u.gpu], ["usage.vram", h.gpuMemory, u.gpuMemory], ["usage.cpu", h.cpu, u.cpu], ["usage.ram", h.memory, u.memory]];
+    var all = [["usage.gpu", h.gpu, u.gpu, root.accent, false], ["usage.vram", h.gpuMemory, u.gpuMemory, root.accent, true], ["usage.cpu", h.cpu, u.cpu, root.foreground, false], ["usage.ram", h.memory, u.memory, root.foreground, true]];
     return all.filter(function (m) {
       return m[1].some(function (v) {
         return v !== null;
       });
     });
   }
-  // The usage graph's 24 slots, for DayBars.
-  readonly property var usageSlots: Array.from({
-    length: 24
-  }, function () {
-    return {
-      total: 0,
-      future: false
-    };
-  })
-  readonly property var podMetricShown: root.podMetrics.length > 0 ? root.podMetrics[Math.min(root.podMetric, root.podMetrics.length - 1)] : null
 
   // The keyboard cursor over the rows of the page in view. -1 until an arrow
   // key or the pointer picks one. On the overview the rows run pods,
@@ -309,7 +298,6 @@ Panel {
     root.pageId = id || "";
     root.cursor = cursorThere === undefined ? -1 : cursorThere;
     root.selectedDay = -1;
-    root.podMetric = 0;
     flick.contentY = 0;
     Qt.callLater(root.scrollToCursor);
   }
@@ -495,15 +483,6 @@ Panel {
       return true;
     }
     // On the Billing page Left and Right walk the days of the chart.
-    // On a running pod's page Left and Right pick the share its graph shows.
-    if (root.page === "pod" && root.podMetrics.length > 1 && (event.key === Qt.Key_Left || event.key === Qt.Key_Right || event.key === Qt.Key_H || event.key === Qt.Key_L)) {
-      var by = (event.key === Qt.Key_Left || event.key === Qt.Key_H) ? -1 : 1;
-      if (Commons.I18n.rightToLeft)
-        by = -by;
-      var count = root.podMetrics.length;
-      root.podMetric = (Math.min(root.podMetric, count - 1) + by + count) % count;
-      return true;
-    }
     if (root.page === "billing" && root.recent && (event.key === Qt.Key_Left || event.key === Qt.Key_Right || event.key === Qt.Key_H || event.key === Qt.Key_L)) {
       var step = (event.key === Qt.Key_Left || event.key === Qt.Key_H) ? -1 : 1;
       if (Commons.I18n.rightToLeft)
@@ -1304,70 +1283,16 @@ Panel {
             text: strings.t("page.podGone")
           }
 
-          // A running pod: how busy it has been, the last two hours in
-          // five-minute bars, one share at a time, picked above the graph.
-          Column {
+          // A running pod: how busy it has been, the last two hours, every
+          // share in one graph, named with its value above it.
+          UsageLines {
             width: parent.width
-            visible: root.podMetricShown !== null
-            spacing: Style.space(6)
-
-            RowLayout {
-              width: parent.width
-              spacing: Style.space(12)
-
-              Repeater {
-                model: root.podMetrics
-
-                PanelSectionHeader {
-                  required property var modelData
-                  required property int index
-
-                  text: strings.t(modelData[0])
-                  foreground: root.foreground
-                  opacity: index === Math.min(root.podMetric, root.podMetrics.length - 1) ? 1 : 0.45
-                  fontFamily: root.fontFamily
-
-                  TapHandler {
-                    cursorShape: Qt.PointingHandCursor
-                    onTapped: root.podMetric = parent.index
-                  }
-                }
-              }
-
-              Item {
-                Layout.fillWidth: true
-              }
-
-              // The share now, or at the bar under the pointer.
-              Caption {
-                readonly property var metric: root.podMetricShown
-                readonly property real lastSlot: Math.floor(root.loadedAt / 300000) * 300000
-                text: {
-                  if (!metric)
-                    return "";
-                  var at = usageBars.hovered, v = at >= 0 ? metric[1][at] : metric[2];
-                  var share = v === null || v === undefined ? "–" : strings.t("usage.percent").arg(Commons.I18n.formatNumber(v));
-                  return at >= 0 ? strings.t("card.dayValue").arg(root.timeLabel(lastSlot - (23 - at) * 300000)).arg(share) : share;
-                }
-              }
-            }
-
-            DayBars {
-              id: usageBars
-
-              width: parent.width
-              height: root.chartHeight
-              days: root.usageSlots
-              series: root.podMetricShown ? root.podMetricShown[1].map(function (v) {
-                return v === null ? 0 : v;
-              }) : null
-              max: 100
-              todayIndex: 23
-            }
+            visible: root.podSeries.length > 0
+            series: root.podSeries
           }
 
           Section {
-            visible: root.pagePod !== null && root.recent !== null && root.podMetricShown === null
+            visible: root.pagePod !== null && root.recent !== null && root.podSeries.length === 0
             title: strings.t("card.last30")
             // The 30 days' total, or the day under the pointer.
             value: !root.pagePodRecent ? "" : podBars.hovered >= 0 ? strings.t("card.dayValue").arg(root.dayLabel(podBars.hovered)).arg(root.money(root.pagePodRecent.days[podBars.hovered])) : root.money(root.pagePodRecent.total)
@@ -2372,6 +2297,180 @@ Panel {
       onTapped: function (eventPoint) {
         if (bars.slot > 0)
           bars.picked(Math.max(0, Math.min(bars.days.length - 1, Math.floor(eventPoint.position.x / bars.slot))));
+      }
+    }
+  }
+
+  // Shares over the last two hours (24 five-minute slots) as lines on one
+  // 0-100% graph, with a legend above that names each and gives its value:
+  // now, or at the slot under the pointer, whose time shows in the corner.
+  component UsageLines: Column {
+    id: lines
+
+    property var series: []
+    property int hovered: -1
+    readonly property int slots: 24
+    readonly property real lastSlot: Math.floor(root.loadedAt / 300000) * 300000
+    readonly property real plotHeight: Style.space(64)
+
+    spacing: Style.space(8)
+
+    RowLayout {
+      width: lines.width
+      spacing: Style.space(12)
+
+      Repeater {
+        model: lines.series
+
+        Row {
+          required property var modelData
+
+          spacing: Style.space(5)
+
+          // The line's own look, short.
+          Shape {
+            anchors.verticalCenter: parent.verticalCenter
+            width: Style.space(12)
+            height: Style.space(2)
+            preferredRendererType: Shape.CurveRenderer
+
+            ShapePath {
+              strokeColor: modelData[3]
+              strokeWidth: Style.space(2)
+              strokeStyle: modelData[4] ? ShapePath.DashLine : ShapePath.SolidLine
+              dashPattern: [1.5, 1.5]
+              capStyle: ShapePath.FlatCap
+              fillColor: "transparent"
+              startX: 0
+              startY: Style.space(1)
+
+              PathLine {
+                x: Style.space(12)
+                y: Style.space(1)
+              }
+            }
+          }
+
+          Text {
+            textFormat: Text.PlainText
+            text: strings.t(modelData[0])
+            color: root.dim
+            font.family: root.fontFamily
+            font.pixelSize: Style.font.caption
+            font.bold: true
+          }
+
+          Text {
+            readonly property var v: lines.hovered >= 0 ? modelData[1][lines.hovered] : modelData[2]
+            textFormat: Text.PlainText
+            text: v === null || v === undefined ? "–" : strings.t("usage.percent").arg(Commons.I18n.formatNumber(v))
+            color: root.foreground
+            font.family: root.fontFamily
+            font.pixelSize: Style.font.caption
+          }
+        }
+      }
+
+      Item {
+        Layout.fillWidth: true
+      }
+
+      Caption {
+        text: lines.hovered >= 0 ? root.timeLabel(lines.lastSlot - (lines.slots - 1 - lines.hovered) * 300000) : strings.t("usage.now")
+      }
+    }
+
+    Item {
+      id: plot
+
+      width: lines.width
+      height: lines.plotHeight
+      readonly property real step: width / (lines.slots - 1)
+      readonly property real inset: Style.space(2)
+
+      function px(i) {
+        return i * plot.step;
+      }
+      function py(v) {
+        return plot.inset + (1 - v / 100) * (plot.height - 2 * plot.inset);
+      }
+      // A series as runs of points, split where a slot has no read.
+      function runs(values) {
+        var out = [], run = [];
+        for (var i = 0; i < values.length; i++) {
+          if (values[i] === null) {
+            if (run.length > 0)
+              out.push(run);
+            run = [];
+          } else {
+            run.push(Qt.point(plot.px(i), plot.py(values[i])));
+          }
+        }
+        if (run.length > 0)
+          out.push(run);
+        // A lone read is a run of one point: draw it as a short dash.
+        return out.map(function (r) {
+          return r.length === 1 ? [Qt.point(r[0].x - 1, r[0].y), Qt.point(r[0].x + 1, r[0].y)] : r;
+        });
+      }
+
+      // 0, 50 and 100%, faint.
+      Repeater {
+        model: [0, 50, 100]
+
+        Rectangle {
+          required property var modelData
+          x: 0
+          y: Math.round(plot.py(modelData))
+          width: plot.width
+          height: 1
+          color: Util.alpha(root.foreground, modelData === 0 ? 0.16 : 0.07)
+        }
+      }
+
+      // Under the pointer: a rule at the slot in hand.
+      Rectangle {
+        visible: lines.hovered >= 0
+        x: Math.round(plot.px(Math.max(0, lines.hovered)))
+        width: 1
+        height: plot.height
+        color: Util.alpha(root.foreground, 0.3)
+      }
+
+      Repeater {
+        model: lines.series
+
+        Shape {
+          required property var modelData
+
+          anchors.fill: parent
+          preferredRendererType: Shape.CurveRenderer
+
+          ShapePath {
+            strokeColor: modelData[3]
+            strokeWidth: Style.space(2)
+            strokeStyle: modelData[4] ? ShapePath.DashLine : ShapePath.SolidLine
+            dashPattern: [1.5, 1.5]
+            joinStyle: ShapePath.RoundJoin
+            capStyle: ShapePath.RoundCap
+            fillColor: "transparent"
+
+            PathMultiline {
+              paths: plot.runs(modelData[1])
+            }
+          }
+        }
+      }
+
+      HoverHandler {
+        id: linesHover
+
+        onPointChanged: {
+          if (linesHover.hovered && plot.step > 0)
+            lines.hovered = Math.max(0, Math.min(lines.slots - 1, Math.round(linesHover.point.position.x / plot.step)));
+        }
+        onHoveredChanged: if (!hovered)
+          lines.hovered = -1
       }
     }
   }

@@ -12,9 +12,10 @@
     drops the word "Running" (the gauges say it).
   - Disk has no gauge: Runpod's API does not report it.
 - A running pod's page graphs how busy it has been over the last two hours,
-  in five-minute bars like the spend chart's, one share at a time: GPU,
-  VRAM, CPU or RAM, picked from the names over the graph with `←`/`→` or a
-  click, the share now (or at the bar under the pointer) in the corner.
+  every share a line on one 0–100% graph, read every five minutes: GPU and
+  VRAM in the accent, CPU and RAM in the text colour, the memory of each
+  dashed. Above it, each named with its value now, or at the time under
+  the pointer (which shows in the corner, with a rule on the graph).
   Runpod reports only the share now, so `bin/runpod` keeps each read, for
   two hours, in `~/.local/state/yamz8.runpod/usage-history.json`, which
   never leaves the machine. A stopped pod shows its last 30 days' spend

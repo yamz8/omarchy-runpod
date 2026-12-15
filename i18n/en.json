@@ -164,6 +164,7 @@
   "usage.gpu": "GPU",
   "usage.ram": "RAM",
   "usage.vram": "VRAM",
+  "usage.now": "now",
   "usage.load": "LOAD",
   "detail.compute": "vCPU and memory",
   "detail.computeValue": "%1 vCPU · %2 GB",
