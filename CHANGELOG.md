@@ -3,7 +3,7 @@
 ## 0.8.12 — 2026-12-14
 
 - A running pod shows how hard it is working with the console's gauges,
-  open at the bottom with the icon and percent inside. A gauge stays quiet
+  open at the bottom with its percent inside (the LOAD and MEM heads name them). A gauge stays quiet
   until its share reaches 85%, then takes the accent colour, so colour
   means busy.
   - On the overview, two per pod, under LOAD and MEM heads beside PODS: GPU

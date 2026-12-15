@@ -93,9 +93,6 @@ Panel {
   readonly property string glyphStart: "\u{F040A}"
   readonly property string glyphBilling: "\u{F0128}"
   readonly property string glyphBack: Commons.I18n.rightToLeft ? "\u{F0054}" : "\u{F004D}"
-  readonly property string glyphCpu: "\u{F035B}"
-  readonly property string glyphGpu: "\u{F08AE}"
-  readonly property string glyphMemory: "\u{F061A}"
   readonly property string glyphMore: Commons.I18n.rightToLeft ? "\u{F0141}" : "\u{F0142}"
 
   property var account: null
@@ -1842,12 +1839,10 @@ Panel {
         spacing: root.gaugeGap
 
         UsageRing {
-          glyph: row.usage && row.usage.hasGpu ? root.glyphGpu : root.glyphCpu
           value: row.usage ? (row.usage.hasGpu ? row.usage.gpu : row.usage.cpu) : null
         }
 
         UsageRing {
-          glyph: root.glyphMemory
           value: row.usage ? row.usage.memory : null
         }
       }
@@ -1906,7 +1901,6 @@ Panel {
   component UsageRing: Item {
     id: usageRing
 
-    property string glyph: ""
     property var value: null
     property real shown: usageRing.value === null ? 0 : usageRing.value
     property real size: root.gaugeSize
@@ -1962,27 +1956,14 @@ Panel {
       }
     }
 
-    // Centred on its ink, not its box, as the bar's own icons are.
-    OpticalGlyph {
-      x: (usageRing.size - width) / 2
-      y: usageRing.size * 0.37 - height / 2
-      width: usageRing.size * 0.34
-      height: usageRing.size * 0.34
-      text: usageRing.glyph
-      fontFamily: root.fontFamily
-      fontSize: Style.font.body
-      paintedSize: usageRing.size * 0.28
-      color: Util.alpha(root.foreground, 0.8)
-    }
-
+    // Just the number, centred: the column heads say what the ring is.
     Text {
-      anchors.horizontalCenter: parent.horizontalCenter
-      y: usageRing.size * 0.69 - height / 2
+      anchors.centerIn: parent
       textFormat: Text.PlainText
       text: usageRing.value === null ? "–" : strings.t("usage.percent").arg(Commons.I18n.formatNumber(usageRing.value))
       color: root.foreground
       font.family: root.fontFamily
-      font.pixelSize: Math.max(9, Math.round(usageRing.size * 0.26))
+      font.pixelSize: Math.max(9, Math.round(usageRing.size * 0.3))
     }
   }
 
