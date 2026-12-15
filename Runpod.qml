@@ -1269,6 +1269,30 @@ Panel {
             text: strings.t("page.podGone")
           }
 
+          Section {
+            visible: root.pagePod !== null && root.recent !== null
+            title: strings.t("card.last30")
+            // The 30 days' total, or the day under the pointer.
+            value: !root.pagePodRecent ? "" : podBars.hovered >= 0 ? strings.t("card.dayValue").arg(root.dayLabel(podBars.hovered)).arg(root.money(root.pagePodRecent.days[podBars.hovered])) : root.money(root.pagePodRecent.total)
+
+            DayBars {
+              id: podBars
+
+              width: parent.width
+              height: root.chartHeight
+              days: root.recent ? root.recent.days : []
+              series: root.pagePodRecent ? root.pagePodRecent.days : null
+              max: {
+                var top = 0;
+                if (root.pagePodRecent)
+                  for (var i = 0; i < root.pagePodRecent.days.length; i++)
+                    top = Math.max(top, root.pagePodRecent.days[i]);
+                return top;
+              }
+              todayIndex: root.recent ? root.recent.today - 1 : -1
+            }
+          }
+
           // While it runs: the console's Telemetry dials, large, in one row,
           // GPU first, each named under it.
           Row {
@@ -1308,30 +1332,6 @@ Panel {
                   fontFamily: root.fontFamily
                 }
               }
-            }
-          }
-
-          Section {
-            visible: root.pagePod !== null && root.recent !== null
-            title: strings.t("card.last30")
-            // The 30 days' total, or the day under the pointer.
-            value: !root.pagePodRecent ? "" : podBars.hovered >= 0 ? strings.t("card.dayValue").arg(root.dayLabel(podBars.hovered)).arg(root.money(root.pagePodRecent.days[podBars.hovered])) : root.money(root.pagePodRecent.total)
-
-            DayBars {
-              id: podBars
-
-              width: parent.width
-              height: root.chartHeight
-              days: root.recent ? root.recent.days : []
-              series: root.pagePodRecent ? root.pagePodRecent.days : null
-              max: {
-                var top = 0;
-                if (root.pagePodRecent)
-                  for (var i = 0; i < root.pagePodRecent.days.length; i++)
-                    top = Math.max(top, root.pagePodRecent.days[i]);
-                return top;
-              }
-              todayIndex: root.recent ? root.recent.today - 1 : -1
             }
           }
 
