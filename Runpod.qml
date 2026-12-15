@@ -1293,9 +1293,11 @@ Panel {
             readonly property bool up: root.pagePod !== null && (root.pagePod.status === "running" || root.pagePod.status === "starting")
 
             Stat {
-              width: parent.width / 3
-              label: parent.up || !root.pagePod || root.pagePod.storageMonthly === null ? strings.t("stat.price") : strings.t("stat.disk")
-              value: !root.pagePod ? "—" : parent.up && root.pagePod.costPerHr !== null ? root.perHour(root.pagePod.costPerHr) : root.pagePod.storageMonthly !== null ? root.perMonth(root.pagePod.storageMonthly) : root.pagePod.costPerHr !== null ? root.perHour(root.pagePod.costPerHr) : "—"
+              width: parent.width / 4
+              // The unit goes in the label, so the four columns stay apart.
+              readonly property bool hourly: parent.up || !root.pagePod || root.pagePod.storageMonthly === null
+              label: hourly ? strings.t("stat.perHour") : strings.t("stat.diskMonth")
+              value: !root.pagePod ? "—" : hourly ? (root.pagePod.costPerHr !== null ? root.money(root.pagePod.costPerHr) : "—") : root.money(root.pagePod.storageMonthly)
               valueColor: parent.up ? root.foreground : root.dim
             }
 
@@ -1303,7 +1305,7 @@ Panel {
             // already says what state it is in.
             Stat {
               readonly property bool shown: root.pagePod !== null && root.pagePod.status === "running" && root.pagePod.uptime !== null
-              width: parent.width / 3
+              width: parent.width / 4
               opacity: shown ? 1 : 0
               label: strings.t("stat.uptime")
               value: shown ? root.uptimeText(root.pagePod.uptime, true) : ""
@@ -1311,7 +1313,7 @@ Panel {
             }
 
             Stat {
-              width: parent.width / 3
+              width: parent.width / 4
               label: strings.t("stat.month")
               value: root.pagePodMonth ? root.money(root.pagePodMonth.total) : root.money(0)
               valueColor: root.pagePodMonth ? root.foreground : root.dim
@@ -1340,48 +1342,39 @@ Panel {
             onActionClicked: root.activate(0)
           }
 
-          // The console's gauges, each named, across the page: four for a
-          // GPU pod, two under the first stats for a CPU pod.
+          // How hard it is working, written as the numbers above are and in
+          // the same columns: the share, and under it what of. The accent
+          // marks a share at 85% or more, as the overview's rings do.
           Row {
-            id: podGauges
+            id: podUsage
 
             readonly property var usage: root.pagePod ? root.pagePod.usage : null
-            readonly property var rings: {
-              var u = podGauges.usage;
+            readonly property var cells: {
+              var u = podUsage.usage;
               if (!u)
                 return [];
-              var out = [[root.glyphCpu, strings.t("usage.cpu"), u.cpu]];
+              var out = [[strings.t("usage.cpu"), u.cpu]];
               if (u.hasGpu)
-                out.push([root.glyphGpu, strings.t("usage.gpu"), u.gpu]);
-              out.push([root.glyphMemory, strings.t("usage.ram"), u.memory]);
+                out.push([strings.t("usage.gpu"), u.gpu]);
+              out.push([strings.t("usage.ram"), u.memory]);
               if (u.hasGpu)
-                out.push([root.glyphVram, strings.t("usage.vram"), u.gpuMemory]);
+                out.push([strings.t("usage.vram"), u.gpuMemory]);
               return out;
             }
 
             width: parent.width
-            visible: rings.length > 0
+            visible: cells.length > 0
 
             Repeater {
-              model: podGauges.rings
+              model: podUsage.cells
 
-              RowLayout {
+              Stat {
                 required property var modelData
 
-                width: podGauges.width / Math.max(3, podGauges.rings.length)
-                spacing: Style.space(8)
-
-                UsageRing {
-                  glyph: modelData[0]
-                  value: modelData[2]
-                }
-
-                PanelSectionHeader {
-                  Layout.fillWidth: true
-                  text: modelData[1]
-                  foreground: root.foreground
-                  fontFamily: root.fontFamily
-                }
+                width: podUsage.width / 4
+                label: modelData[0]
+                value: modelData[1] === null ? "–" : strings.t("usage.percent").arg(Commons.I18n.formatNumber(modelData[1]))
+                valueColor: modelData[1] !== null && modelData[1] >= root.busyPercent ? root.accent : modelData[1] === null ? root.dim : root.foreground
               }
             }
           }

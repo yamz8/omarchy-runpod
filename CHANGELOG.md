@@ -10,8 +10,10 @@
     and VRAM, or CPU and RAM on a CPU pod. They take the place of the pod's
     price (its page and the spend rate still give it), and its detail line
     drops the word "Running" (the gauges say it).
-  - On its page, all of them, each named, across the page under its
-    stats.
+  - On its page, the same shares written as numbers (`94%` over GPU), in
+    the columns of the price, uptime and month above them, the busy ones in
+    the accent. Its price reads `$2.19` over PER HOUR (a stopped pod's,
+    over DISK / MONTH), so four columns fit.
   - Disk has no gauge: Runpod's API does not report it.
 - A pod's page is shorter: it drops its DETAILS (vCPU and memory, disks,
   image and id). The console, a click away, has them all.
