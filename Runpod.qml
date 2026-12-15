@@ -166,8 +166,8 @@ Panel {
   property int selectedDay: -1
   // A running pod's usage graph, when there is any history to draw: each
   // share with a read, as [label key, its 24 slots, its value now, colour,
-  // dashed]. Compute and its memory share a colour, GPU in the accent and
-  // CPU in the text colour; the memory of each is the dashed line.
+  // area]. Compute and its memory share a colour, GPU in the accent and CPU
+  // in the text colour; compute is a line, its memory a soft area.
   readonly property var podSeries: {
     var pod = root.pagePod;
     if (!pod || pod.status !== "running" || !pod.history)
@@ -2327,28 +2327,15 @@ Panel {
 
           spacing: Style.space(5)
 
-          // The line's own look, short.
-          Shape {
+          // Its look on the graph, small: a line, or a soft block.
+          Rectangle {
             anchors.verticalCenter: parent.verticalCenter
-            width: Style.space(12)
-            height: Style.space(2)
-            preferredRendererType: Shape.CurveRenderer
-
-            ShapePath {
-              strokeColor: modelData[3]
-              strokeWidth: Style.space(2)
-              strokeStyle: modelData[4] ? ShapePath.DashLine : ShapePath.SolidLine
-              dashPattern: [1.5, 1.5]
-              capStyle: ShapePath.FlatCap
-              fillColor: "transparent"
-              startX: 0
-              startY: Style.space(1)
-
-              PathLine {
-                x: Style.space(12)
-                y: Style.space(1)
-              }
-            }
+            width: Style.space(10)
+            height: modelData[4] ? Style.space(8) : Style.space(2)
+            radius: Math.min(height / 2, Style.space(2))
+            color: modelData[4] ? Util.alpha(modelData[3], 0.3) : modelData[3]
+            border.width: modelData[4] ? 1 : 0
+            border.color: Util.alpha(modelData[3], 0.6)
           }
 
           Text {
@@ -2394,8 +2381,9 @@ Panel {
       function py(v) {
         return plot.inset + (1 - v / 100) * (plot.height - 2 * plot.inset);
       }
-      // A series as runs of points, split where a slot has no read.
-      function runs(values) {
+      // A series as runs of points, split where a slot has no read; an area's
+      // runs close down to the 0% line.
+      function runs(values, area) {
         var out = [], run = [];
         for (var i = 0; i < values.length; i++) {
           if (values[i] === null) {
@@ -2409,8 +2397,13 @@ Panel {
         if (run.length > 0)
           out.push(run);
         // A lone read is a run of one point: draw it as a short dash.
-        return out.map(function (r) {
+        out = out.map(function (r) {
           return r.length === 1 ? [Qt.point(r[0].x - 1, r[0].y), Qt.point(r[0].x + 1, r[0].y)] : r;
+        });
+        if (!area)
+          return out;
+        return out.map(function (r) {
+          return [Qt.point(r[0].x, plot.py(0))].concat(r, [Qt.point(r[r.length - 1].x, plot.py(0))]);
         });
       }
 
@@ -2446,17 +2439,28 @@ Panel {
           anchors.fill: parent
           preferredRendererType: Shape.CurveRenderer
 
+          // Memory: a soft area under a thin edge.
           ShapePath {
-            strokeColor: modelData[3]
+            strokeColor: modelData[4] ? Util.alpha(modelData[3], 0.55) : "transparent"
+            strokeWidth: 1
+            joinStyle: ShapePath.RoundJoin
+            fillColor: modelData[4] ? Util.alpha(modelData[3], 0.14) : "transparent"
+
+            PathMultiline {
+              paths: modelData[4] ? plot.runs(modelData[1], true) : []
+            }
+          }
+
+          // Compute: a line.
+          ShapePath {
+            strokeColor: modelData[4] ? "transparent" : modelData[3]
             strokeWidth: Style.space(2)
-            strokeStyle: modelData[4] ? ShapePath.DashLine : ShapePath.SolidLine
-            dashPattern: [1.5, 1.5]
             joinStyle: ShapePath.RoundJoin
             capStyle: ShapePath.RoundCap
             fillColor: "transparent"
 
             PathMultiline {
-              paths: plot.runs(modelData[1])
+              paths: modelData[4] ? [] : plot.runs(modelData[1], false)
             }
           }
         }

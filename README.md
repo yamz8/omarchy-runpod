@@ -44,7 +44,8 @@ Your [Runpod](https://www.runpod.io) account from the Omarchy bar.
     it is stopped and what its disk costs a month); while it runs, a graph
     of how busy it has been over the last two hours, every share as a line
     on one 0–100% graph (GPU and VRAM in the accent, CPU and RAM in the text
-    colour, each memory dashed), named above it with its value now, or at
+    colour, compute as a line and its memory as a soft area under it),
+    named above it with its value now, or at
     the time under the pointer; a stopped pod shows its last 30 days' spend
     instead.
     Under it, its vCPU and memory and its disks. The rest is in the
