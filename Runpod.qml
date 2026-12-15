@@ -1385,48 +1385,6 @@ Panel {
               }
             }
           }
-
-          Section {
-            visible: root.pagePod !== null
-            title: strings.t("card.details")
-
-            Column {
-              width: parent.width
-              spacing: Style.space(4)
-
-              InfoPair {
-                visible: root.pagePod !== null && root.pagePod.vcpus !== null && root.pagePod.memory !== null
-                label: strings.t("detail.compute")
-                value: root.pagePod && root.pagePod.vcpus !== null && root.pagePod.memory !== null ? strings.t("detail.computeValue").arg(Commons.I18n.formatNumber(root.pagePod.vcpus)).arg(Commons.I18n.formatNumber(root.pagePod.memory)) : ""
-              }
-
-              // While it runs, both disks on one line.
-              InfoPair {
-                readonly property var pod: root.pagePod
-                visible: pod !== null && pod.usage !== null && pod.containerDisk !== null && pod.volumeDisk !== null
-                label: strings.t("detail.disk")
-                value: visible ? strings.t("detail.diskValue").arg(Commons.I18n.formatNumber(pod.containerDisk)).arg(Commons.I18n.formatNumber(pod.volumeDisk)) : ""
-              }
-
-              InfoPair {
-                visible: root.pagePod !== null && root.pagePod.containerDisk !== null && !(root.pagePod.usage !== null && root.pagePod.volumeDisk !== null)
-                label: strings.t("detail.container")
-                value: root.pagePod && root.pagePod.containerDisk !== null ? strings.t("volume.size").arg(Commons.I18n.formatNumber(root.pagePod.containerDisk)) : ""
-              }
-
-              InfoPair {
-                visible: root.pagePod !== null && root.pagePod.volumeDisk !== null && !(root.pagePod.usage !== null && root.pagePod.containerDisk !== null)
-                label: strings.t("detail.volume")
-                value: {
-                  var pod = root.pagePod;
-                  if (!pod || pod.volumeDisk === null)
-                    return "";
-                  var size = strings.t("volume.size").arg(Commons.I18n.formatNumber(pod.volumeDisk));
-                  return pod.storageMonthly !== null ? strings.t("detail.volumeStopped").arg(size).arg(root.perMonth(pod.storageMonthly)) : size;
-                }
-              }
-            }
-          }
         }
 
         // ════ Endpoint page ══════════════════════════════════════════════

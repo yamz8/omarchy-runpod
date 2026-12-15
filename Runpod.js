@@ -180,12 +180,10 @@ function normalizePods(list, names) {
       uptime: amount(p.uptimeSeconds) !== null && p.uptimeSeconds >= 0 ? amount(p.uptimeSeconds) : null,
       // What a stopped pod keeps paying for: its volume disk.
       storageMonthly: stoppedDiskMonthly(p),
-      // For the pod's own page; each is blank when runpodctl leaves it out.
+      // For the pod's own page header, blank when runpodctl leaves it out;
+      // its vCPUs share out the CPU gauge.
       dataCenter: cleanText(p.dataCenterId || (p.machine && typeof p.machine === "object" ? p.machine.dataCenterId : ""), 20),
-      containerDisk: gigabytes(p.containerDiskInGb),
-      volumeDisk: gigabytes(p.volumeInGb),
-      vcpus: gigabytes(p.vcpuCount),
-      memory: gigabytes(p.memoryInGb)
+      vcpus: gigabytes(p.vcpuCount)
     })
   }
   pods.sort(function (a, b) {

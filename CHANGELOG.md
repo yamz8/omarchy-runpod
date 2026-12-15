@@ -11,11 +11,10 @@
     price (its page and the spend rate still give it), and its detail line
     drops the word "Running" (the gauges say it).
   - On its page, all of them, each named, across the page under its
-    stats. While it runs, its two disks share one Disk line.
-- A pod's page is shorter: its details keep vCPU and memory and its disks,
-  and drop the image and the pod's id (the console, a click away, has
-  both).
+    stats.
   - Disk has no gauge: Runpod's API does not report it.
+- A pod's page is shorter: it drops its DETAILS (vCPU and memory, disks,
+  image and id). The console, a click away, has them all.
 - Every page opens the same way: the header, then the last 30 days' chart
   at one height and in one place, so only what is under it changes as you
   move between pages. Its corner always means the same: the 30 days' total,

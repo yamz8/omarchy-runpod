@@ -330,9 +330,9 @@ test("the Deploy board lists every GPU once, in stock first, cheapest first", ()
 
 test("a pod carries what its page shows, blank when runpodctl leaves it out", () => {
   const [pod] = r.normalizePods([{ id: "p1", name: "x", runtimeStatus: "running", dataCenterId: "EU-RO-1", containerDiskInGb: 20, volumeInGb: 50, vcpuCount: 16, memoryInGb: 62.4 }], {})
-  assert.deepEqual([pod.dataCenter, pod.containerDisk, pod.volumeDisk, pod.vcpus, pod.memory], ["EU-RO-1", 20, 50, 16, 62])
+  assert.deepEqual([pod.dataCenter, pod.vcpus], ["EU-RO-1", 16])
   const [bare] = r.normalizePods([{ id: "p2", runtimeStatus: "running", containerDiskInGb: "lots", volumeInGb: 0 }], {})
-  assert.deepEqual([bare.dataCenter, bare.containerDisk, bare.volumeDisk, bare.vcpus], ["", null, null, null])
+  assert.deepEqual([bare.dataCenter, bare.vcpus], ["", null])
 })
 
 test("a running pod carries the console's gauges: CPU and RAM, GPU and VRAM with a GPU", () => {

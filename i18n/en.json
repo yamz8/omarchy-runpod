@@ -103,11 +103,6 @@
   "page.deployMeta": "Secure and Community Cloud, per GPU",
   "page.podGone": "This pod is no longer on your account",
   "usage.percent": "%1%",
-  "detail.compute": "vCPU and memory",
-  "detail.computeValue": "%1 vCPU · %2 GB",
-  "detail.container": "Container disk",
-  "detail.volume": "Volume disk",
-  "detail.volumeStopped": "%1 · %2 while stopped",
   "detail.dataCenter": "Data center",
   "action.stopTitle": "Stop this pod",
   "action.startTitle": "Start this pod",
@@ -174,7 +169,5 @@
   "usage.load": "LOAD",
   "usage.mem": "MEM",
   "hero.balance": "%1 left",
-  "hero.lasts": "lasts %1",
-  "detail.disk": "Disk",
-  "detail.diskValue": "%1 GB container · %2 GB volume"
+  "hero.lasts": "lasts %1"
 }

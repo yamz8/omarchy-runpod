@@ -41,10 +41,9 @@ Your [Runpod](https://www.runpod.io) account from the Omarchy bar.
     this month, most first, under the month's total (split by kind when
     more than one cost something).
   - **A pod:** a chart of its last 30 days; its price, uptime and cost this
-    month; while it runs, its gauges, each named (CPU, GPU, RAM and VRAM);
-    and its details (vCPU and memory, and disks; its
-    GPU and data center are in the header),
-    with stop or start when that is turned on.
+    month; and while it runs, its gauges, each named (CPU, GPU, RAM and
+    VRAM). Its state, GPU and data center are in the header; the rest is in
+    the console, a click away. Stop or start shows when that is turned on.
   - **A serverless endpoint:** a chart of its last 30 days, workers up out
     of the most it may run, spend today and this month, each worker that is up (busy,
     idle, starting, waiting for a GPU or unhealthy, with its GPU and
