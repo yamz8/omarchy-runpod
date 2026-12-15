@@ -11,9 +11,16 @@
     price (its page and the spend rate still give it), and its detail line
     drops the word "Running" (the gauges say it).
   - Disk has no gauge: Runpod's API does not report it.
-- A pod's page is its header, its chart and, under the chart, three quiet
-  lines with no heading: Usage while it runs (`GPU 94% · VRAM 71% · CPU 38%
-  · RAM 22%`), vCPU and memory, and Disk. The header
+- A running pod's page graphs how busy it has been over the last two hours,
+  in five-minute bars like the spend chart's, one share at a time: GPU,
+  VRAM, CPU or RAM, picked from the names over the graph with `←`/`→` or a
+  click, the share now (or at the bar under the pointer) in the corner.
+  Runpod reports only the share now, so `bin/runpod` keeps each read, for
+  two hours, in `~/.local/state/yamz8.runpod/usage-history.json`, which
+  never leaves the machine. A stopped pod shows its last 30 days' spend
+  instead. The demo's running pods come with two made-up hours of it.
+- Under the graph, two quiet lines with no heading: vCPU and memory, and
+  Disk. The header
   says it all in one line: `A100 SXM · $2.19/hr · up 1 h` while it runs,
   `Stopped · L40S · $8.00/mo` while it does not. Its stats, image, id and
   data center are gone; the console, a click away, has them.

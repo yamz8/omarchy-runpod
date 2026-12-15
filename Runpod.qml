@@ -164,6 +164,33 @@ Panel {
   // The day the Billing page reads out: today until an arrow key or the
   // pointer picks another.
   property int selectedDay: -1
+  // Which share a running pod's usage graph shows: an index into podMetrics.
+  property int podMetric: 0
+  // A running pod's usage graph, when there is any history to draw: the
+  // shares it can show (GPU first, as Telemetry has them), each a label key,
+  // its 24 slots and its value now.
+  readonly property var podMetrics: {
+    var pod = root.pagePod;
+    if (!pod || pod.status !== "running" || !pod.history)
+      return [];
+    var h = pod.history, u = pod.usage || {};
+    var all = [["usage.gpu", h.gpu, u.gpu], ["usage.vram", h.gpuMemory, u.gpuMemory], ["usage.cpu", h.cpu, u.cpu], ["usage.ram", h.memory, u.memory]];
+    return all.filter(function (m) {
+      return m[1].some(function (v) {
+        return v !== null;
+      });
+    });
+  }
+  // The usage graph's 24 slots, for DayBars.
+  readonly property var usageSlots: Array.from({
+    length: 24
+  }, function () {
+    return {
+      total: 0,
+      future: false
+    };
+  })
+  readonly property var podMetricShown: root.podMetrics.length > 0 ? root.podMetrics[Math.min(root.podMetric, root.podMetrics.length - 1)] : null
 
   // The keyboard cursor over the rows of the page in view. -1 until an arrow
   // key or the pointer picks one. On the overview the rows run pods,
@@ -282,6 +309,7 @@ Panel {
     root.pageId = id || "";
     root.cursor = cursorThere === undefined ? -1 : cursorThere;
     root.selectedDay = -1;
+    root.podMetric = 0;
     flick.contentY = 0;
     Qt.callLater(root.scrollToCursor);
   }
@@ -467,6 +495,15 @@ Panel {
       return true;
     }
     // On the Billing page Left and Right walk the days of the chart.
+    // On a running pod's page Left and Right pick the share its graph shows.
+    if (root.page === "pod" && root.podMetrics.length > 1 && (event.key === Qt.Key_Left || event.key === Qt.Key_Right || event.key === Qt.Key_H || event.key === Qt.Key_L)) {
+      var by = (event.key === Qt.Key_Left || event.key === Qt.Key_H) ? -1 : 1;
+      if (Commons.I18n.rightToLeft)
+        by = -by;
+      var count = root.podMetrics.length;
+      root.podMetric = (Math.min(root.podMetric, count - 1) + by + count) % count;
+      return true;
+    }
     if (root.page === "billing" && root.recent && (event.key === Qt.Key_Left || event.key === Qt.Key_Right || event.key === Qt.Key_H || event.key === Qt.Key_L)) {
       var step = (event.key === Qt.Key_Left || event.key === Qt.Key_H) ? -1 : 1;
       if (Commons.I18n.rightToLeft)
@@ -1267,8 +1304,70 @@ Panel {
             text: strings.t("page.podGone")
           }
 
+          // A running pod: how busy it has been, the last two hours in
+          // five-minute bars, one share at a time, picked above the graph.
+          Column {
+            width: parent.width
+            visible: root.podMetricShown !== null
+            spacing: Style.space(6)
+
+            RowLayout {
+              width: parent.width
+              spacing: Style.space(12)
+
+              Repeater {
+                model: root.podMetrics
+
+                PanelSectionHeader {
+                  required property var modelData
+                  required property int index
+
+                  text: strings.t(modelData[0])
+                  foreground: root.foreground
+                  opacity: index === Math.min(root.podMetric, root.podMetrics.length - 1) ? 1 : 0.45
+                  fontFamily: root.fontFamily
+
+                  TapHandler {
+                    cursorShape: Qt.PointingHandCursor
+                    onTapped: root.podMetric = parent.index
+                  }
+                }
+              }
+
+              Item {
+                Layout.fillWidth: true
+              }
+
+              // The share now, or at the bar under the pointer.
+              Caption {
+                readonly property var metric: root.podMetricShown
+                readonly property real lastSlot: Math.floor(root.loadedAt / 300000) * 300000
+                text: {
+                  if (!metric)
+                    return "";
+                  var at = usageBars.hovered, v = at >= 0 ? metric[1][at] : metric[2];
+                  var share = v === null || v === undefined ? "–" : strings.t("usage.percent").arg(Commons.I18n.formatNumber(v));
+                  return at >= 0 ? strings.t("card.dayValue").arg(root.timeLabel(lastSlot - (23 - at) * 300000)).arg(share) : share;
+                }
+              }
+            }
+
+            DayBars {
+              id: usageBars
+
+              width: parent.width
+              height: root.chartHeight
+              days: root.usageSlots
+              series: root.podMetricShown ? root.podMetricShown[1].map(function (v) {
+                return v === null ? 0 : v;
+              }) : null
+              max: 100
+              todayIndex: 23
+            }
+          }
+
           Section {
-            visible: root.pagePod !== null && root.recent !== null
+            visible: root.pagePod !== null && root.recent !== null && root.podMetricShown === null
             title: strings.t("card.last30")
             // The 30 days' total, or the day under the pointer.
             value: !root.pagePodRecent ? "" : podBars.hovered >= 0 ? strings.t("card.dayValue").arg(root.dayLabel(podBars.hovered)).arg(root.money(root.pagePodRecent.days[podBars.hovered])) : root.money(root.pagePodRecent.total)
@@ -1291,28 +1390,13 @@ Panel {
             }
           }
 
-          // A few quiet lines under the chart, no heading: how hard it is
-          // working while it runs, and what it has.
+          // A few quiet lines under the graph, no heading: what it has.
           Column {
             readonly property var pod: root.pagePod
 
             width: parent.width
             visible: pod !== null
             spacing: Style.space(4)
-
-            InfoPair {
-              readonly property var u: parent.pod ? parent.pod.usage : null
-              visible: u !== null
-              label: strings.t("detail.usage")
-              value: {
-                if (!u)
-                  return "";
-                var cells = u.hasGpu ? [["usage.gpu", u.gpu], ["usage.vram", u.gpuMemory], ["usage.cpu", u.cpu], ["usage.ram", u.memory]] : [["usage.cpu", u.cpu], ["usage.ram", u.memory]];
-                return cells.map(function (c) {
-                  return strings.t("detail.usagePart").arg(strings.t(c[0])).arg(c[1] === null ? "–" : strings.t("usage.percent").arg(Commons.I18n.formatNumber(c[1])));
-                }).join(" · ");
-              }
-            }
 
             InfoPair {
               readonly property var pod: parent.pod

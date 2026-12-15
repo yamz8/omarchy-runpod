@@ -41,10 +41,12 @@ Your [Runpod](https://www.runpod.io) account from the Omarchy bar.
     this month, most first, under the month's total (split by kind when
     more than one cost something).
   - **A pod:** one line under its name (its GPU, price and uptime, or that
-    it is stopped and what its disk costs a month); a chart of its last 30
-    days; and under it a few quiet lines: its usage while it runs (GPU,
-    VRAM, CPU and RAM), its vCPU and memory, and its disks. The rest is in the console, a click away. Stop or start shows
-    when that is turned on.
+    it is stopped and what its disk costs a month); while it runs, a graph
+    of how busy it has been over the last two hours, one share at a time
+    (GPU, VRAM, CPU or RAM, picked with `←`/`→` or a click), with the share
+    now in its corner; a stopped pod shows its last 30 days' spend instead.
+    Under it, its vCPU and memory and its disks. The rest is in the
+    console, a click away. Stop or start shows when that is turned on.
   - **A serverless endpoint:** a chart of its last 30 days, workers up out
     of the most it may run, spend today and this month, each worker that is up (busy,
     idle, starting, waiting for a GPU or unhealthy, with its GPU and
@@ -88,6 +90,13 @@ header through stdin, never on a command line other processes can see, and
 only over HTTPS to that one address. With no pod running nothing is sent,
 and if the read fails the pods simply show no rings. Runpod counts CPU as
 100% for each busy vCPU, so the panel shares it out over the pod's vCPUs.
+
+Runpod reports only how busy a pod is now, so for the graph on a pod's page
+`bin/runpod` keeps each read in `~/.local/state/yamz8.runpod/usage-history.json`:
+one per pod and five minutes, the four shares only, for two hours, after
+which they are dropped. It is never sent anywhere; delete it to start over.
+A pod you just started has an empty graph that fills in as the panel reads
+the account (every `refreshMinutes`, and every few seconds while it is open).
 
 Only the fields the panel shows are passed on. The charts show the last 30 days,
 so they are never half empty early in a month; every total still says this

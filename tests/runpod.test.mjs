@@ -410,3 +410,20 @@ test("each endpoint's and volume's month is kept for its page", () => {
   assert.equal(r.itemMonth(null, "storage", "v1"), null)
 })
 
+
+test("a running pod's history fills 24 five-minute slots, oldest first, CPU shared out", () => {
+  const history = [null, { cpu: 3200, memory: 20, gpu: 90, gpuMemory: 70 }, { cpu: 1600, memory: 21, gpu: 95, gpuMemory: 71 }]
+  const [pod] = r.normalizePods([{ id: "p1", runtimeStatus: "running", gpuId: "NVIDIA A100-SXM4-80GB", gpuCount: 1, vcpuCount: 32, history }], {})
+  assert.equal(pod.history.gpu.length, 24)
+  assert.deepEqual(plain(pod.history.gpu.slice(-3)), [null, 90, 95])
+  assert.deepEqual(plain(pod.history.cpu.slice(-2)), [100, 50])
+  assert.deepEqual(plain(pod.history.gpu.slice(0, 21)), new Array(21).fill(null))
+  const long = Array.from({ length: 30 }, (_, i) => ({ memory: i }))
+  const [cpuPod] = r.normalizePods([{ id: "p2", runtimeStatus: "running", gpuCount: 0, vcpuCount: 4, history: long }], {})
+  assert.deepEqual(plain(cpuPod.history.memory.slice(0, 2)), [6, 7])
+  assert.deepEqual(plain(cpuPod.history.gpu), new Array(24).fill(null))
+  const [stopped] = r.normalizePods([{ id: "p3", desiredStatus: "EXITED", gpuCount: 0, history }], {})
+  assert.equal(stopped.history, null)
+  const [empty] = r.normalizePods([{ id: "p4", runtimeStatus: "running", gpuCount: 0, history: [null, "junk"] }], {})
+  assert.equal(empty.history, null)
+})

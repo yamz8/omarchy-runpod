@@ -157,6 +157,28 @@ function podUsage(usage, gpu, vcpus) {
   return out
 }
 
+// How busy a running pod was over the last two hours, as bin/runpod keeps
+// it: 24 five-minute slots, oldest first, each a read or null. Out come the
+// same four shares as podUsage, each a list of 24 (null where no read),
+// or null when there is no read at all.
+var HISTORY_SLOTS = 24
+function podHistory(history, gpu, vcpus) {
+  if (!Array.isArray(history))
+    return null
+  var out = { cpu: [], memory: [], gpu: [], gpuMemory: [] }, any = false
+  var last = history.slice(-HISTORY_SLOTS), pad = HISTORY_SLOTS - last.length
+  for (var i = 0; i < HISTORY_SLOTS; i++) {
+    var u = i >= pad ? podUsage(last[i - pad], gpu, vcpus) : null
+    out.cpu.push(u ? u.cpu : null)
+    out.memory.push(u ? u.memory : null)
+    out.gpu.push(u ? u.gpu : null)
+    out.gpuMemory.push(u ? u.gpuMemory : null)
+    if (u)
+      any = true
+  }
+  return any ? out : null
+}
+
 function normalizePods(list, names) {
   if (!Array.isArray(list))
     return null
@@ -175,6 +197,7 @@ function normalizePods(list, names) {
       gpu: gpu,
       // Only a running pod is working.
       usage: status === "running" ? podUsage(p.usage, gpu, gigabytes(p.vcpuCount)) : null,
+      history: status === "running" ? podHistory(p.history, gpu, gigabytes(p.vcpuCount)) : null,
       costPerHr: cost !== null && cost >= 0 ? cost : null,
       // runpodctl gives it only while the container runs.
       uptime: amount(p.uptimeSeconds) !== null && p.uptimeSeconds >= 0 ? amount(p.uptimeSeconds) : null,

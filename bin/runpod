@@ -174,9 +174,34 @@ summary)
     fi
     unset key
   fi
+  # Usage history: Runpod gives only how busy a pod is now, so each read is
+  # kept here, one per five minutes and pod, for two hours, and the panel
+  # draws them as a graph. Nothing else goes in the file, and nothing in it
+  # leaves this machine.
+  printf '{}' >"$tmp/history"
+  slot=$(($(date -u +%s) / 300))
+  state=${XDG_STATE_HOME:-$HOME/.local/state}/yamz8.runpod
+  hist=$state/usage-history.json
+  if [[ -s $tmp/usage && $(<"$tmp/usage") != "[]" ]] || [[ -f $hist ]]; then
+    old='{}'
+    [[ -f $hist ]] && old=$(head -c "$MAX_BYTES" "$hist" | jq -c 'select(type == "object")' 2>/dev/null)
+    [[ -n $old ]] || old='{}'
+    if jq -c --argjson now "$slot" --slurpfile usage "$tmp/usage" '
+        reduce (($usage[0] // [])[0:20][] | select((.id | type) == "string" and (.id | test("^[a-z0-9]{1,40}$"))))
+          as $s (.; .[$s.id] = ((.[$s.id] // {}) + {($now | tostring): ($s | del(.id))}))
+        | with_entries(select(.key | test("^[a-z0-9]{1,40}$")) | select(.value | type == "object")
+            | .value |= with_entries(select((.key | tonumber? // 0) > $now - 24)))
+        | with_entries(select(.value | length > 0)) | to_entries[0:50] | from_entries' \
+      <<<"$old" >"$tmp/history-new" 2>/dev/null; then
+      mkdir -p "$state" && cp "$tmp/history-new" "$hist.tmp" && mv "$hist.tmp" "$hist"
+      jq -c --argjson now "$slot" 'with_entries(.value as $v | .value = [range($now - 23; $now + 1) as $k | $v[($k | tostring)]])' \
+        "$tmp/history-new" >"$tmp/history" 2>/dev/null || printf '{}' >"$tmp/history"
+    fi
+  fi
   jq -cn \
     --slurpfile details "$tmp/details" \
     --slurpfile usage "$tmp/usage" \
+    --slurpfile history "$tmp/history" \
     --arg today "$(date -u +%Y-%m-%d)" \
     --arg thisMonth "$(date -u +%Y-%m-)" \
     --slurpfile user "$tmp/user" \
@@ -211,7 +236,9 @@ summary)
               vcpuCount: ($g.vcpuCount // .vcpuCount), memoryInGb: ($g.memoryInGb // .memoryInGb),
               containerDiskInGb: ($g.containerDiskInGb // .containerDiskInGb)} end)
           | ([($usage[0] // [])[] | select(.id == $p.id)][0]) as $u
-          | if $u == null then . else . + {usage: ($u | del(.id))} end
+          | (if $u == null then . else . + {usage: ($u | del(.id))} end)
+          | (($history[0] // {})[$p.id // ""]) as $h
+          | if ($h | type) == "array" then . + {history: $h} else . end
         else . end) else $x end;
     # Only what the panel shows passes on: a later runpodctl that adds a
     # field (environment variables, say) adds nothing here.
@@ -220,6 +247,7 @@ summary)
         volumeInGb, containerDiskInGb, costPerHr, adjustedCostPerHr, uptimeSeconds, dataCenterId,
         vcpuCount, memoryInGb,
         usage: (if (.usage | type) == "object" then .usage | {cpu, memory, gpu, gpuMemory} | keep else null end),
+        history: (if (.history | type) == "array" then .history[0:24] | map(if type == "object" then {cpu, memory, gpu, gpuMemory} | keep else null end) else null end),
         gpu: (if (.gpu | type) == "object" then .gpu | {id, displayName, count} | keep else null end),
         machine: (if (.machine | type) == "object" then .machine | {dataCenterId, gpuTypeId, gpuDisplayName} | keep else null end)} | keep;
     def staff($id): if ($workers[0] | type) == "array"

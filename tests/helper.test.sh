@@ -205,6 +205,13 @@ check "the query asks only for the running pod" "$(jq -r .query "$work/curl-data
 check "the key is never on curl's command line" "$(grep -c test_key_1234567890 "$work/curl-args")" 0
 check "it reaches curl on stdin, as a header" "$(grep -c 'header = "Authorization: Bearer test_key_1234567890"' "$work/curl-stdin")" 1
 check "only Runpod's API is asked, over HTTPS only" "$(grep -o "https://[^ ]*\|=https" "$work/curl-args" | tr '\n' ' ')" "=https https://api.runpod.io/graphql "
+check "the read goes into two hours of history, newest last" "$(jq -c '.data.pods[0].history | [length, .[23], .[22]]' <<<"$out")" '[24,{"cpu":38,"memory":22,"gpu":94,"gpuMemory":70},null]'
+check "the history is kept in the state folder" "$(jq -c '.p1 | length' "$work/home/.local/state/yamz8.runpod/usage-history.json")" 1
+check "a stopped pod has no history" "$(jq -c '.data.pods[1].history' <<<"$out")" null
+printf '%s' '{"p1":{"1":{"cpu":5}},"Bad Id":{"9999999999":{"cpu":1}},"p9":"junk"}' >"$work/home/.local/state/yamz8.runpod/usage-history.json"
+out=$(RUNPOD_API_KEY=test_key_1234567890 "$here/bin/runpod" summary)
+check "old samples, odd ids and junk are dropped from the file" "$(jq -c 'keys' "$work/home/.local/state/yamz8.runpod/usage-history.json")" '["p1"]'
+rm -rf "$work/home/.local/state"
 reset
 rm -f "$work"/curl-*
 printf '%s' '[{"id":"p1","name":"train","desiredStatus":"RUNNING"}]' >"$work/pods"

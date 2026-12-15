@@ -27,7 +27,113 @@
      "memory": 22,
      "gpu": 94,
      "gpuMemory": 71
-    }
+    },
+    "history": [
+     null,
+     null,
+     null,
+     null,
+     null,
+     null,
+     null,
+     null,
+     {
+      "cpu": 704,
+      "memory": 12,
+      "gpu": 14,
+      "gpuMemory": 31
+     },
+     {
+      "cpu": 1088,
+      "memory": 20,
+      "gpu": 88,
+      "gpuMemory": 69
+     },
+     {
+      "cpu": 1056,
+      "memory": 21,
+      "gpu": 93,
+      "gpuMemory": 70
+     },
+     {
+      "cpu": 1152,
+      "memory": 21,
+      "gpu": 95,
+      "gpuMemory": 71
+     },
+     {
+      "cpu": 2272,
+      "memory": 23,
+      "gpu": 61,
+      "gpuMemory": 71
+     },
+     {
+      "cpu": 1120,
+      "memory": 21,
+      "gpu": 92,
+      "gpuMemory": 70
+     },
+     {
+      "cpu": 1184,
+      "memory": 22,
+      "gpu": 96,
+      "gpuMemory": 71
+     },
+     {
+      "cpu": 1088,
+      "memory": 22,
+      "gpu": 94,
+      "gpuMemory": 71
+     },
+     {
+      "cpu": 2176,
+      "memory": 23,
+      "gpu": 58,
+      "gpuMemory": 70
+     },
+     {
+      "cpu": 1152,
+      "memory": 22,
+      "gpu": 93,
+      "gpuMemory": 71
+     },
+     {
+      "cpu": 1120,
+      "memory": 22,
+      "gpu": 95,
+      "gpuMemory": 71
+     },
+     {
+      "cpu": 1216,
+      "memory": 22,
+      "gpu": 97,
+      "gpuMemory": 72
+     },
+     {
+      "cpu": 2368,
+      "memory": 24,
+      "gpu": 63,
+      "gpuMemory": 71
+     },
+     {
+      "cpu": 1056,
+      "memory": 21,
+      "gpu": 91,
+      "gpuMemory": 70
+     },
+     {
+      "cpu": 1152,
+      "memory": 22,
+      "gpu": 96,
+      "gpuMemory": 71
+     },
+     {
+      "cpu": 1216,
+      "memory": 22,
+      "gpu": 94,
+      "gpuMemory": 71
+     }
+    ]
    },
    {
     "id": "s2x6bv9mc4tj8p",
@@ -45,7 +151,60 @@
     "usage": {
      "cpu": 1536,
      "memory": 58
-    }
+    },
+    "history": [
+     null,
+     null,
+     null,
+     null,
+     null,
+     null,
+     null,
+     null,
+     null,
+     null,
+     null,
+     null,
+     null,
+     null,
+     null,
+     {
+      "cpu": 656,
+      "memory": 18
+     },
+     {
+      "cpu": 1488,
+      "memory": 44
+     },
+     {
+      "cpu": 1536,
+      "memory": 51
+     },
+     {
+      "cpu": 1520,
+      "memory": 54
+     },
+     {
+      "cpu": 1552,
+      "memory": 56
+     },
+     {
+      "cpu": 1504,
+      "memory": 57
+     },
+     {
+      "cpu": 1536,
+      "memory": 57
+     },
+     {
+      "cpu": 1520,
+      "memory": 58
+     },
+     {
+      "cpu": 1536,
+      "memory": 58
+     }
+    ]
    },
    {
     "id": "c4t8yp2hz6ke0b",

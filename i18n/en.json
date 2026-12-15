@@ -165,8 +165,6 @@
   "usage.ram": "RAM",
   "usage.vram": "VRAM",
   "usage.load": "LOAD",
-  "detail.usage": "Usage",
-  "detail.usagePart": "%1 %2",
   "detail.compute": "vCPU and memory",
   "detail.computeValue": "%1 vCPU · %2 GB",
   "detail.disk": "Disk",
