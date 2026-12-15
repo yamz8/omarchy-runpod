@@ -335,15 +335,17 @@ test("a pod carries what its page shows, blank when runpodctl leaves it out", ()
   assert.deepEqual([bare.dataCenter, bare.vcpus, bare.containerDisk, bare.volumeDisk], ["", null, null, null])
 })
 
-test("a running pod carries the console's gauges: CPU and RAM, GPU and VRAM with a GPU", () => {
-  // Runpod counts 100 for each busy vCPU: 1216 on 32 vCPUs is 38%.
-  const usage = { cpu: 1216, memory: 22, gpu: 94, gpuMemory: 140 }
+test("a running pod carries how busy it is: CPU and RAM, and GPU with a GPU", () => {
+  // On a GPU pod Runpod gives CPU as a share already, and its GPU memory
+  // figure (the memory bus) is left out.
+  const usage = { cpu: 38, memory: 22, gpu: 94, gpuMemory: 140 }
   const [gpuPod] = r.normalizePods([{ id: "p1", runtimeStatus: "running", gpuId: "NVIDIA A100-SXM4-80GB", gpuCount: 1, vcpuCount: 32, usage }], {})
-  assert.deepEqual(plain(gpuPod.usage), { hasGpu: true, cpu: 38, memory: 22, gpu: 94, gpuMemory: 100 })
+  assert.deepEqual(plain(gpuPod.usage), { hasGpu: true, cpu: 38, memory: 22, gpu: 94 })
+  // On a CPU pod it counts 100 for each busy vCPU: 304 on 4 vCPUs is 76%.
   const [cpuPod] = r.normalizePods([{ id: "p2", runtimeStatus: "running", vcpuCount: 4, gpuCount: 0, usage: { cpu: 304, memory: 22, gpu: 50 } }], {})
-  assert.deepEqual(plain(cpuPod.usage), { hasGpu: false, cpu: 76, memory: 22, gpu: null, gpuMemory: null })
+  assert.deepEqual(plain(cpuPod.usage), { hasGpu: false, cpu: 76, memory: 22, gpu: null })
   const [unsized] = r.normalizePods([{ id: "p6", runtimeStatus: "running", gpuCount: 0, usage: { cpu: 304, memory: 22 } }], {})
-  assert.deepEqual(plain(unsized.usage), { hasGpu: false, cpu: null, memory: 22, gpu: null, gpuMemory: null })
+  assert.deepEqual(plain(unsized.usage), { hasGpu: false, cpu: null, memory: 22, gpu: null })
   const [stopped] = r.normalizePods([{ id: "p3", desiredStatus: "EXITED", gpuCount: 0, vcpuCount: 4, usage }], {})
   assert.equal(stopped.usage, null)
   const [junk] = r.normalizePods([{ id: "p4", runtimeStatus: "running", gpuCount: 0, vcpuCount: 4, usage: { cpu: "busy", memory: -3 } }], {})
@@ -411,13 +413,14 @@ test("each endpoint's and volume's month is kept for its page", () => {
 })
 
 
-test("a running pod's history fills 24 five-minute slots, oldest first, CPU shared out", () => {
-  const history = [null, { cpu: 3200, memory: 20, gpu: 90, gpuMemory: 70 }, { cpu: 1600, memory: 21, gpu: 95, gpuMemory: 71 }]
+test("a running pod's history fills 24 five-minute slots, oldest first", () => {
+  const history = [null, { cpu: 100, memory: 20, gpu: 90, gpuMemory: 70 }, { cpu: 50, memory: 21, gpu: 95, gpuMemory: 71 }]
   const [pod] = r.normalizePods([{ id: "p1", runtimeStatus: "running", gpuId: "NVIDIA A100-SXM4-80GB", gpuCount: 1, vcpuCount: 32, history }], {})
   assert.equal(pod.history.gpu.length, 24)
   assert.deepEqual(plain(pod.history.gpu.slice(-3)), [null, 90, 95])
   assert.deepEqual(plain(pod.history.cpu.slice(-2)), [100, 50])
   assert.deepEqual(plain(pod.history.gpu.slice(0, 21)), new Array(21).fill(null))
+  assert.equal(pod.history.gpuMemory, undefined)
   const long = Array.from({ length: 30 }, (_, i) => ({ memory: i }))
   const [cpuPod] = r.normalizePods([{ id: "p2", runtimeStatus: "running", gpuCount: 0, vcpuCount: 4, history: long }], {})
   assert.deepEqual(plain(cpuPod.history.memory.slice(0, 2)), [6, 7])

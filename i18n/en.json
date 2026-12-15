@@ -163,7 +163,6 @@
   "usage.cpu": "CPU",
   "usage.gpu": "GPU",
   "usage.ram": "RAM",
-  "usage.vram": "VRAM",
   "usage.now": "now",
   "usage.load": "LOAD",
   "detail.compute": "vCPU and memory",

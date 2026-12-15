@@ -96,7 +96,6 @@ Panel {
   readonly property string glyphCpu: "\u{F035B}"
   readonly property string glyphGpu: "\u{F08AE}"
   readonly property string glyphMemory: "\u{F061A}"
-  readonly property string glyphVram: "\u{F0FB2}"
   readonly property string glyphMore: Commons.I18n.rightToLeft ? "\u{F0141}" : "\u{F0142}"
 
   property var account: null
@@ -177,7 +176,7 @@ Panel {
     if (!pod || pod.status !== "running" || !pod.history)
       return [];
     var h = pod.history, u = pod.usage || {};
-    var all = [["usage.gpu", h.gpu, u.gpu, root.accent, false], ["usage.vram", h.gpuMemory, u.gpuMemory, root.accent, true], ["usage.cpu", h.cpu, u.cpu, root.foreground, false], ["usage.ram", h.memory, u.memory, root.foreground, true]];
+    var all = [["usage.gpu", h.gpu, u.gpu, root.accent, false], ["usage.cpu", h.cpu, u.cpu, root.foreground, false], ["usage.ram", h.memory, u.memory, root.foreground, true]];
     return all.filter(function (m) {
       return m[1].some(function (v) {
         return v !== null;
@@ -1836,8 +1835,7 @@ Panel {
       }
 
       // Two gauges under the list's LOAD and MEM heads: what the pod
-      // computes with (its GPU, or its CPU on a CPU pod) and that
-      // computer's memory (VRAM, or RAM). All four are on its page.
+      // computes with (its GPU, or its CPU on a CPU pod) and its RAM.
       RowLayout {
         Layout.alignment: Qt.AlignVCenter
         visible: row.usage !== null && !row.confirming
@@ -1849,8 +1847,8 @@ Panel {
         }
 
         UsageRing {
-          glyph: row.usage && row.usage.hasGpu ? root.glyphVram : root.glyphMemory
-          value: row.usage ? (row.usage.hasGpu ? row.usage.gpuMemory : row.usage.memory) : null
+          glyph: root.glyphMemory
+          value: row.usage ? row.usage.memory : null
         }
       }
 

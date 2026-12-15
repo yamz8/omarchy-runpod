@@ -7,14 +7,14 @@
   until its share reaches 85%, then takes the accent colour, so colour
   means busy.
   - On the overview, two per pod, under LOAD and MEM heads beside PODS: GPU
-    and VRAM, or CPU and RAM on a CPU pod. They take the place of the pod's
+    and RAM, or CPU and RAM on a CPU pod. They take the place of the pod's
     price (its page and the spend rate still give it), and its detail line
     drops the word "Running" (the gauges say it).
   - Disk has no gauge: Runpod's API does not report it.
 - A running pod's page graphs how busy it has been over the last two hours
   (or since its first read), every share a line on one 0–100% graph, read
-  every five minutes: GPU and VRAM in the accent, CPU and RAM in the text
-  colour, each memory line fainter. Above it, each named with its value now,
+  every five minutes: GPU in the accent, CPU in the text colour, RAM
+  fainter. Above it, each named with its value now,
   or at the moment under the pointer, which a rule and a dot on each line
   mark and whose time shows on the axis below. Nothing in it changes size,
   so hovering never moves the panel.
@@ -44,8 +44,11 @@
   around it: a read-only query to Runpod's GraphQL API with the same key,
   sent to `https://api.runpod.io/graphql` only, the key in a header through
   stdin, and only while a pod runs. If it fails, the rings are left out.
-- Runpod counts CPU as 100% per busy vCPU; the panel shares it out over the
-  pod's vCPUs, which `pod get` now passes on.
+- On a CPU pod Runpod counts CPU as 100% per busy vCPU; the panel shares it
+  out over the pod's vCPUs, which `pod get` now passes on. On a GPU pod the
+  figure is a share already (checked against the console on a live pod).
+- No VRAM gauge or line: Runpod's API gives GPU memory as how busy the
+  memory bus is, not how much VRAM is used, so showing it as VRAM was wrong.
 - The demo's running pods show usage from a loop sweep (the A100's GPU) and
   a Blender render (the CPU pod's CPU).
 

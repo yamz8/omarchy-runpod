@@ -23,7 +23,7 @@
     "vcpuCount": 32,
     "memoryInGb": 125,
     "usage": {
-     "cpu": 1216,
+     "cpu": 38,
      "memory": 22,
      "gpu": 94,
      "gpuMemory": 71
@@ -38,97 +38,97 @@
      null,
      null,
      {
-      "cpu": 704,
+      "cpu": 22,
       "memory": 12,
       "gpu": 14,
       "gpuMemory": 31
      },
      {
-      "cpu": 1088,
+      "cpu": 34,
       "memory": 20,
       "gpu": 88,
       "gpuMemory": 69
      },
      {
-      "cpu": 1056,
+      "cpu": 33,
       "memory": 21,
       "gpu": 93,
       "gpuMemory": 70
      },
      {
-      "cpu": 1152,
+      "cpu": 36,
       "memory": 21,
       "gpu": 95,
       "gpuMemory": 71
      },
      {
-      "cpu": 2272,
+      "cpu": 71,
       "memory": 23,
       "gpu": 61,
       "gpuMemory": 71
      },
      {
-      "cpu": 1120,
+      "cpu": 35,
       "memory": 21,
       "gpu": 92,
       "gpuMemory": 70
      },
      {
-      "cpu": 1184,
+      "cpu": 37,
       "memory": 22,
       "gpu": 96,
       "gpuMemory": 71
      },
      {
-      "cpu": 1088,
+      "cpu": 34,
       "memory": 22,
       "gpu": 94,
       "gpuMemory": 71
      },
      {
-      "cpu": 2176,
+      "cpu": 68,
       "memory": 23,
       "gpu": 58,
       "gpuMemory": 70
      },
      {
-      "cpu": 1152,
+      "cpu": 36,
       "memory": 22,
       "gpu": 93,
       "gpuMemory": 71
      },
      {
-      "cpu": 1120,
+      "cpu": 35,
       "memory": 22,
       "gpu": 95,
       "gpuMemory": 71
      },
      {
-      "cpu": 1216,
+      "cpu": 38,
       "memory": 22,
       "gpu": 97,
       "gpuMemory": 72
      },
      {
-      "cpu": 2368,
+      "cpu": 74,
       "memory": 24,
       "gpu": 63,
       "gpuMemory": 71
      },
      {
-      "cpu": 1056,
+      "cpu": 33,
       "memory": 21,
       "gpu": 91,
       "gpuMemory": 70
      },
      {
-      "cpu": 1152,
+      "cpu": 36,
       "memory": 22,
       "gpu": 96,
       "gpuMemory": 71
      },
      {
-      "cpu": 1216,
+      "cpu": 38,
       "memory": 22,
       "gpu": 94,
       "gpuMemory": 71

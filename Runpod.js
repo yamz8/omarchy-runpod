@@ -135,11 +135,13 @@ function percent(value) {
   return n === null || n < 0 ? null : Math.round(Math.min(100, n))
 }
 
-// How hard a running pod is working, from Runpod's usage read, in the
-// console's four gauges: CPU and RAM, and GPU and VRAM when it has a GPU.
-// Runpod counts CPU as 100 for each busy vCPU, so it is shared out over the
-// pod's vCPUs; without that count it cannot be told. A share Runpod did not
-// give is null; null as a whole when there is nothing to show.
+// How hard a running pod is working, from Runpod's usage read: CPU and RAM,
+// and GPU when it has one. On a GPU pod Runpod gives CPU as a share of the
+// pod's vCPUs already; on a CPU pod it counts 100 for each busy vCPU, so
+// there it is shared out over the vCPUs, and without that count it cannot
+// be told. Runpod's GPU memory figure is how busy the memory bus is, not
+// how much VRAM is used, so it is left out. A share Runpod did not give is
+// null; null as a whole when there is nothing to show.
 function podUsage(usage, gpu, vcpus) {
   if (!usage || typeof usage !== "object")
     return null
@@ -147,32 +149,30 @@ function podUsage(usage, gpu, vcpus) {
   var cpu = amount(usage.cpu)
   var out = {
     hasGpu: hasGpu,
-    cpu: percent(cpu !== null && vcpus !== null ? cpu / vcpus : null),
+    cpu: percent(cpu === null ? null : hasGpu ? cpu : vcpus !== null ? cpu / vcpus : null),
     memory: percent(usage.memory),
-    gpu: hasGpu ? percent(usage.gpu) : null,
-    gpuMemory: hasGpu ? percent(usage.gpuMemory) : null
+    gpu: hasGpu ? percent(usage.gpu) : null
   }
-  if (out.cpu === null && out.memory === null && out.gpu === null && out.gpuMemory === null)
+  if (out.cpu === null && out.memory === null && out.gpu === null)
     return null
   return out
 }
 
 // How busy a running pod was over the last two hours, as bin/runpod keeps
 // it: 24 five-minute slots, oldest first, each a read or null. Out come the
-// same four shares as podUsage, each a list of 24 (null where no read),
+// same shares as podUsage, each a list of 24 (null where no read),
 // or null when there is no read at all.
 var HISTORY_SLOTS = 24
 function podHistory(history, gpu, vcpus) {
   if (!Array.isArray(history))
     return null
-  var out = { cpu: [], memory: [], gpu: [], gpuMemory: [] }, any = false
+  var out = { cpu: [], memory: [], gpu: [] }, any = false
   var last = history.slice(-HISTORY_SLOTS), pad = HISTORY_SLOTS - last.length
   for (var i = 0; i < HISTORY_SLOTS; i++) {
     var u = i >= pad ? podUsage(last[i - pad], gpu, vcpus) : null
     out.cpu.push(u ? u.cpu : null)
     out.memory.push(u ? u.memory : null)
     out.gpu.push(u ? u.gpu : null)
-    out.gpuMemory.push(u ? u.gpuMemory : null)
     if (u)
       any = true
   }

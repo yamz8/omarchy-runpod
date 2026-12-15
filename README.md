@@ -20,8 +20,8 @@ Your [Runpod](https://www.runpod.io) account from the Omarchy bar.
   sidebar: every pod (status, GPU, how long it has been up, price per hour,
   or for a stopped pod what its disk still costs a month; a running pod
   shows how hard it is working instead of its price, with two of the
-  console's gauges under LOAD and MEM: GPU and VRAM, or CPU and RAM on a CPU
-  pod), your serverless
+  gauges under LOAD and MEM: GPU and RAM, or CPU and RAM on a CPU pod), your
+  serverless
   endpoints (how many workers are up and busy), and Storage (each network
   volume, its size, data center and monthly cost, then each global volume). While nothing runs, Deploy lists six common GPUs one line
   each, with the console's three-bar stock meter and its Secure Cloud
@@ -43,8 +43,8 @@ Your [Runpod](https://www.runpod.io) account from the Omarchy bar.
   - **A pod:** one line under its name (its GPU, price and uptime, or that
     it is stopped and what its disk costs a month); while it runs, a graph
     of how busy it has been over the last two hours (or since its first
-    read), every share a line on one 0–100% graph (GPU and VRAM in the
-    accent, CPU and RAM in the text colour, each memory line fainter), named
+    read), every share a line on one 0–100% graph (GPU in the accent, CPU
+    in the text colour, RAM fainter), named
     above it with its value now, or at the moment under the pointer, whose
     time shows on the axis below; a stopped pod shows its last 30 days'
     spend instead.
@@ -87,12 +87,14 @@ volume's cost, and whether a volume is standard or high-performance.
 One read goes around `runpodctl`, because runpodctl 3.2.0 does not report
 it: how busy each running pod is. For up to ten running pods, `bin/runpod`
 sends one read-only query to Runpod's GraphQL API at
-`https://api.runpod.io/graphql` (CPU and RAM, GPU and VRAM, in
-percent), with the same API key runpodctl uses. The key goes to `curl` in a
+`https://api.runpod.io/graphql` (CPU, RAM and GPU, in percent), with the same API key runpodctl uses. The key goes to `curl` in a
 header through stdin, never on a command line other processes can see, and
 only over HTTPS to that one address. With no pod running nothing is sent,
-and if the read fails the pods simply show no rings. Runpod counts CPU as
-100% for each busy vCPU, so the panel shares it out over the pod's vCPUs.
+and if the read fails the pods simply show no rings. On a CPU pod Runpod
+counts CPU as 100% for each busy vCPU, so the panel shares it out over the
+pod's vCPUs; on a GPU pod it is a share already. VRAM is not shown: the
+figure Runpod's API gives for GPU memory is how busy the memory bus is, not
+how much VRAM is used.
 
 Runpod reports only how busy a pod is now, so for the graph on a pod's page
 `bin/runpod` keeps each read in `~/.local/state/yamz8.runpod/usage-history.json`:
