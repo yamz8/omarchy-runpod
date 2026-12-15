@@ -10,13 +10,12 @@
     and VRAM, or CPU and RAM on a CPU pod. They take the place of the pod's
     price (its page and the spend rate still give it), and its detail line
     drops the word "Running" (the gauges say it).
-  - On its page, the same shares written as numbers (`94%` over GPU), in
-    the columns of the price, uptime and month above them, the busy ones in
-    the accent. Its price reads `$2.19` over PER HOUR (a stopped pod's,
-    over DISK / MONTH), so four columns fit.
   - Disk has no gauge: Runpod's API does not report it.
-- A pod's page is shorter: it drops its DETAILS (vCPU and memory, disks,
-  image and id). The console, a click away, has them all.
+- A pod's page is its header and its chart, and nothing more. The header
+  says it all in one line: `A100 SXM · $2.19/hr · up 1 h` while it runs,
+  `Stopped · L40S · $8.00/mo` while it does not. Its stats, details (vCPU
+  and memory, disks, image, id) and data center are gone; the console, a
+  click away, has them all.
 - Every page opens the same way: the header, then the last 30 days' chart
   at one height and in one place, so only what is under it changes as you
   move between pages. Its corner always means the same: the 30 days' total,
@@ -26,12 +25,8 @@
     gives the balance and how long it lasts at the running pods' rate
     (with nothing running, when it was read). The spend rate stays in the
     bar's tooltip; a click on the chart opens Billing.
-  - A pod's, endpoint's and volume's stats move under the chart.
-  - A stopped pod's page no longer repeats its state under the stats: the
-    header says it, and its other numbers keep their columns.
+  - An endpoint's and a volume's stats move under the chart.
   - No rule under the chart: space alone parts it from what follows.
-- A pod's data center moves from its details to its page's header, beside
-  its state and GPU.
 - On the Billing chart only today and the day in hand stand at full
   strength, the rest faded.
 - runpodctl 3.2.0 does not report usage, so this is the one read that goes
@@ -39,8 +34,7 @@
   sent to `https://api.runpod.io/graphql` only, the key in a header through
   stdin, and only while a pod runs. If it fails, the rings are left out.
 - Runpod counts CPU as 100% per busy vCPU; the panel shares it out over the
-  pod's vCPUs, which `pod get` now passes on, together with its memory and
-  container disk, so a real pod's page shows them too.
+  pod's vCPUs, which `pod get` now passes on.
 - The demo's running pods show usage from a loop sweep (the A100's GPU) and
   a Blender render (the CPU pod's CPU).
 

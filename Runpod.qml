@@ -140,7 +140,6 @@ Panel {
         return root.pods[i];
     return null;
   }
-  readonly property var pagePodMonth: root.pagePod ? Runpod.podMonth(root.month, root.pagePod.id) : null
   readonly property var pagePodRecent: root.pagePod ? Runpod.podMonth(root.recent, root.pagePod.id) : null
   readonly property var pageEndpoint: root.page === "endpoint" ? root.findById(root.endpoints, root.pageId) : null
   readonly property var pageVolume: root.page === "volume" ? root.findById(root.volumes, root.pageId) : null
@@ -580,12 +579,18 @@ Panel {
       return root.overviewMeta;
     if (root.page === "deploy")
       return strings.t("page.deployMeta");
-    // A pod's page: its state, GPU and data center; its uptime is the
-    // page's own number.
-    if (root.page === "pod")
-      return root.pagePod ? [strings.t("status." + root.pagePod.status), root.pagePod.gpu, root.pagePod.dataCenter].filter(function (s) {
+    // A pod's page: its GPU, then what it costs and, while it runs, for
+    // how long (being up says it runs); otherwise its state first.
+    if (root.page === "pod") {
+      var pod = root.pagePod;
+      if (!pod)
+        return "";
+      var upFor = pod.status === "running" && pod.uptime !== null;
+      var cost = (pod.status === "running" || pod.status === "starting") && pod.costPerHr !== null ? root.perHour(pod.costPerHr) : pod.storageMonthly !== null ? root.perMonth(pod.storageMonthly) : "";
+      return [upFor ? "" : strings.t("status." + pod.status), pod.gpu, cost, upFor ? root.uptimeText(pod.uptime, false) : ""].filter(function (s) {
         return s !== "";
-      }).join(" · ") : "";
+      }).join(" · ");
+    }
     if (root.page === "endpoint")
       return root.pageEndpoint ? [strings.t("page.serverless"), root.workersLine(root.pageEndpoint, true)].filter(function (s) {
         return s !== "";
@@ -1286,40 +1291,6 @@ Panel {
             }
           }
 
-          Row {
-            width: parent.width
-            visible: root.pagePod !== null
-
-            readonly property bool up: root.pagePod !== null && (root.pagePod.status === "running" || root.pagePod.status === "starting")
-
-            Stat {
-              width: parent.width / 4
-              // The unit goes in the label, so the four columns stay apart.
-              readonly property bool hourly: parent.up || !root.pagePod || root.pagePod.storageMonthly === null
-              label: hourly ? strings.t("stat.perHour") : strings.t("stat.diskMonth")
-              value: !root.pagePod ? "—" : hourly ? (root.pagePod.costPerHr !== null ? root.money(root.pagePod.costPerHr) : "—") : root.money(root.pagePod.storageMonthly)
-              valueColor: parent.up ? root.foreground : root.dim
-            }
-
-            // Uptime while it runs; otherwise nothing, since the header
-            // already says what state it is in.
-            Stat {
-              readonly property bool shown: root.pagePod !== null && root.pagePod.status === "running" && root.pagePod.uptime !== null
-              width: parent.width / 4
-              opacity: shown ? 1 : 0
-              label: strings.t("stat.uptime")
-              value: shown ? root.uptimeText(root.pagePod.uptime, true) : ""
-              valueColor: root.statusColor("running")
-            }
-
-            Stat {
-              width: parent.width / 4
-              label: strings.t("stat.month")
-              value: root.pagePodMonth ? root.money(root.pagePodMonth.total) : root.money(0)
-              valueColor: root.pagePodMonth ? root.foreground : root.dim
-            }
-          }
-
           // Stop or start, asked first, as on the overview's rows.
           Row_ {
             id: podActionRow
@@ -1340,43 +1311,6 @@ Panel {
             actionKind: root.pageHasAction ? Runpod.podAction(root.pagePod) : ""
             confirming: root.pagePod !== null && root.pagePod.id === root.pendingId
             onActionClicked: root.activate(0)
-          }
-
-          // How hard it is working, written as the numbers above are and in
-          // the same columns: the share, and under it what of. The accent
-          // marks a share at 85% or more, as the overview's rings do.
-          Row {
-            id: podUsage
-
-            readonly property var usage: root.pagePod ? root.pagePod.usage : null
-            readonly property var cells: {
-              var u = podUsage.usage;
-              if (!u)
-                return [];
-              var out = [[strings.t("usage.cpu"), u.cpu]];
-              if (u.hasGpu)
-                out.push([strings.t("usage.gpu"), u.gpu]);
-              out.push([strings.t("usage.ram"), u.memory]);
-              if (u.hasGpu)
-                out.push([strings.t("usage.vram"), u.gpuMemory]);
-              return out;
-            }
-
-            width: parent.width
-            visible: cells.length > 0
-
-            Repeater {
-              model: podUsage.cells
-
-              Stat {
-                required property var modelData
-
-                width: podUsage.width / 4
-                label: modelData[0]
-                value: modelData[1] === null ? "–" : strings.t("usage.percent").arg(Commons.I18n.formatNumber(modelData[1]))
-                valueColor: modelData[1] !== null && modelData[1] >= root.busyPercent ? root.accent : modelData[1] === null ? root.dim : root.foreground
-              }
-            }
           }
         }
 
