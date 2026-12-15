@@ -80,6 +80,8 @@ Panel {
   // Every page's LAST 30 DAYS chart: the same height, under the header.
   readonly property real chartHeight: Style.space(44)
   readonly property int busyPercent: 85
+  // A pod page's Telemetry dials.
+  readonly property real dialSize: Style.space(64)
   readonly property real sectionGap: Style.space(16)
 
   // Material Design glyphs from the Nerd Font, as the built-in panels use.
@@ -1267,6 +1269,48 @@ Panel {
             text: strings.t("page.podGone")
           }
 
+          // While it runs: the console's Telemetry dials, large, in one row,
+          // GPU first, each named under it.
+          Row {
+            id: podDials
+
+            readonly property var usage: root.pagePod ? root.pagePod.usage : null
+            readonly property var dials: {
+              var u = podDials.usage;
+              if (!u)
+                return [];
+              return u.hasGpu ? [[strings.t("usage.gpu"), u.gpu], [strings.t("usage.vram"), u.gpuMemory], [strings.t("usage.cpu"), u.cpu], [strings.t("usage.ram"), u.memory]] : [[strings.t("usage.cpu"), u.cpu], [strings.t("usage.ram"), u.memory]];
+            }
+
+            width: parent.width
+            visible: dials.length > 0
+
+            Repeater {
+              model: podDials.dials
+
+              Column {
+                required property var modelData
+
+                width: podDials.width / podDials.dials.length
+                spacing: Style.space(6)
+
+                UsageRing {
+                  anchors.horizontalCenter: parent.horizontalCenter
+                  size: root.dialSize
+                  value: modelData[1]
+                }
+
+                PanelSectionHeader {
+                  width: parent.width
+                  horizontalAlignment: Text.AlignHCenter
+                  text: modelData[0]
+                  foreground: root.foreground
+                  fontFamily: root.fontFamily
+                }
+              }
+            }
+          }
+
           Section {
             visible: root.pagePod !== null && root.recent !== null
             title: strings.t("card.last30")
@@ -1874,7 +1918,10 @@ Panel {
     property var value: null
     property real shown: usageRing.value === null ? 0 : usageRing.value
     property real size: root.gaugeSize
-    readonly property real stroke: Math.max(2, usageRing.size / 14)
+    // A large dial names itself underneath, so it drops the glyph and
+    // centres its percent, as the console's Telemetry dials do.
+    readonly property bool large: usageRing.size > root.gaugeSize * 1.5
+    readonly property real stroke: usageRing.large ? Math.max(3, usageRing.size / 16) : Math.max(2, usageRing.size / 14)
     readonly property real radius: (usageRing.size - usageRing.stroke) / 2
     // The gauge runs clockwise from lower left to lower right, leaving a
     // quarter open at the bottom.
@@ -1928,6 +1975,7 @@ Panel {
 
     // Centred on its ink, not its box, as the bar's own icons are.
     OpticalGlyph {
+      visible: !usageRing.large
       x: (usageRing.size - width) / 2
       y: usageRing.size * 0.37 - height / 2
       width: usageRing.size * 0.34
@@ -1941,12 +1989,13 @@ Panel {
 
     Text {
       anchors.horizontalCenter: parent.horizontalCenter
-      y: usageRing.size * 0.69 - height / 2
+      y: (usageRing.large ? 0.5 : 0.69) * usageRing.size - height / 2
       textFormat: Text.PlainText
       text: usageRing.value === null ? "–" : strings.t("usage.percent").arg(Commons.I18n.formatNumber(usageRing.value))
       color: root.foreground
       font.family: root.fontFamily
-      font.pixelSize: Math.max(9, Math.round(usageRing.size * 0.26))
+      font.pixelSize: usageRing.large ? Math.round(usageRing.size * 0.24) : Math.max(9, Math.round(usageRing.size * 0.26))
+      font.bold: usageRing.large
     }
   }
 
