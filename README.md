@@ -42,12 +42,12 @@ Your [Runpod](https://www.runpod.io) account from the Omarchy bar.
     more than one cost something).
   - **A pod:** one line under its name (its GPU, price and uptime, or that
     it is stopped and what its disk costs a month); while it runs, a graph
-    of how busy it has been over the last two hours, every share as a line
-    on one 0–100% graph (GPU and VRAM in the accent, CPU and RAM in the text
-    colour, compute as a line and its memory as a soft area under it),
-    named above it with its value now, or at
-    the time under the pointer; a stopped pod shows its last 30 days' spend
-    instead.
+    of how busy it has been over the last two hours (or since its first
+    read), every share a line on one 0–100% graph (GPU and VRAM in the
+    accent, CPU and RAM in the text colour, each memory line fainter), named
+    above it with its value now, or at the moment under the pointer, whose
+    time shows on the axis below; a stopped pod shows its last 30 days'
+    spend instead.
     Under it, its vCPU and memory and its disks. The rest is in the
     console, a click away. Stop or start shows when that is turned on.
   - **A serverless endpoint:** a chart of its last 30 days, workers up out

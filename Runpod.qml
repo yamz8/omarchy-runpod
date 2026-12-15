@@ -166,8 +166,12 @@ Panel {
   property int selectedDay: -1
   // A running pod's usage graph, when there is any history to draw: each
   // share with a read, as [label key, its 24 slots, its value now, colour,
-  // area]. Compute and its memory share a colour, GPU in the accent and CPU
-  // in the text colour; compute is a line, its memory a soft area.
+  // memory]. Every share is a line; compute and its memory share a colour,
+  // GPU in the accent and CPU in the text colour, the memory line fainter.
+  // A usage line's colour: its own, fainter for memory.
+  function seriesColor(series) {
+    return series[4] ? Util.mix(series[3], root.surface, 0.5) : series[3];
+  }
   readonly property var podSeries: {
     var pod = root.pagePod;
     if (!pod || pod.status !== "running" || !pod.history)
@@ -2301,9 +2305,12 @@ Panel {
     }
   }
 
-  // Shares over the last two hours (24 five-minute slots) as lines on one
-  // 0-100% graph, with a legend above that names each and gives its value:
-  // now, or at the slot under the pointer, whose time shows in the corner.
+  // Shares over the last two hours (24 five-minute slots) on one 0-100%
+  // graph, each a line, memory fainter than compute. A legend above names
+  // each with its value; a time axis below runs from the first read to now.
+  // Under the pointer the legend gives that moment's values, a rule and dots
+  // mark it, and its time shows on the axis. Nothing in it changes size, so
+  // hovering never moves the panel.
   component UsageLines: Column {
     id: lines
 
@@ -2311,34 +2318,52 @@ Panel {
     property int hovered: -1
     readonly property int slots: 24
     readonly property real lastSlot: Math.floor(root.loadedAt / 300000) * 300000
-    readonly property real plotHeight: Style.space(64)
+    // The first slot any share has a read in: the graph starts there.
+    readonly property int first: {
+      var f = lines.slots - 1;
+      for (var k = 0; k < lines.series.length; k++)
+        for (var i = 0; i < lines.slots; i++)
+          if (lines.series[k][1][i] !== null) {
+            f = Math.min(f, i);
+            break;
+          }
+      return f;
+    }
+    readonly property int cellCount: 4
+
+    function slotTime(i) {
+      return root.timeLabel(lines.lastSlot - (lines.slots - 1 - i) * 300000);
+    }
 
     spacing: Style.space(8)
 
-    RowLayout {
+    // The legend: one fixed cell per share.
+    Row {
       width: lines.width
-      spacing: Style.space(12)
 
       Repeater {
         model: lines.series
 
-        Row {
+        Item {
           required property var modelData
 
-          spacing: Style.space(5)
+          width: lines.width / lines.cellCount
+          height: legendName.implicitHeight
 
-          // Its look on the graph, small: a line, or a soft block.
           Rectangle {
+            id: swatch
+
             anchors.verticalCenter: parent.verticalCenter
             width: Style.space(10)
-            height: modelData[4] ? Style.space(8) : Style.space(2)
-            radius: Math.min(height / 2, Style.space(2))
-            color: modelData[4] ? Util.alpha(modelData[3], 0.3) : modelData[3]
-            border.width: modelData[4] ? 1 : 0
-            border.color: Util.alpha(modelData[3], 0.6)
+            height: Style.space(2)
+            radius: height / 2
+            color: root.seriesColor(modelData)
           }
 
           Text {
+            id: legendName
+
+            x: swatch.width + Style.space(6)
             textFormat: Text.PlainText
             text: strings.t(modelData[0])
             color: root.dim
@@ -2349,6 +2374,7 @@ Panel {
 
           Text {
             readonly property var v: lines.hovered >= 0 ? modelData[1][lines.hovered] : modelData[2]
+            x: legendName.x + legendName.implicitWidth + Style.space(5)
             textFormat: Text.PlainText
             text: v === null || v === undefined ? "–" : strings.t("usage.percent").arg(Commons.I18n.formatNumber(v))
             color: root.foreground
@@ -2357,35 +2383,27 @@ Panel {
           }
         }
       }
-
-      Item {
-        Layout.fillWidth: true
-      }
-
-      Caption {
-        text: lines.hovered >= 0 ? root.timeLabel(lines.lastSlot - (lines.slots - 1 - lines.hovered) * 300000) : strings.t("usage.now")
-      }
     }
 
     Item {
       id: plot
 
       width: lines.width
-      height: lines.plotHeight
-      readonly property real step: width / (lines.slots - 1)
-      readonly property real inset: Style.space(2)
+      height: Style.space(60)
+      readonly property real inset: Style.space(3)
+      readonly property real step: lines.first < lines.slots - 1 ? plot.width / (lines.slots - 1 - lines.first) : 0
 
       function px(i) {
-        return i * plot.step;
+        return lines.first < lines.slots - 1 ? (i - lines.first) * plot.step : plot.width;
       }
       function py(v) {
         return plot.inset + (1 - v / 100) * (plot.height - 2 * plot.inset);
       }
-      // A series as runs of points, split where a slot has no read; an area's
-      // runs close down to the 0% line.
-      function runs(values, area) {
+      // A series as runs of points from the first slot on, split where a
+      // slot has no read.
+      function runs(values) {
         var out = [], run = [];
-        for (var i = 0; i < values.length; i++) {
+        for (var i = lines.first; i < values.length; i++) {
           if (values[i] === null) {
             if (run.length > 0)
               out.push(run);
@@ -2397,37 +2415,22 @@ Panel {
         if (run.length > 0)
           out.push(run);
         // A lone read is a run of one point: draw it as a short dash.
-        out = out.map(function (r) {
-          return r.length === 1 ? [Qt.point(r[0].x - 1, r[0].y), Qt.point(r[0].x + 1, r[0].y)] : r;
-        });
-        if (!area)
-          return out;
         return out.map(function (r) {
-          return [Qt.point(r[0].x, plot.py(0))].concat(r, [Qt.point(r[r.length - 1].x, plot.py(0))]);
+          return r.length === 1 ? [Qt.point(r[0].x - 1, r[0].y), Qt.point(r[0].x + 1, r[0].y)] : r;
         });
       }
 
-      // 0, 50 and 100%, faint.
+      // 0 and 50%, faint.
       Repeater {
-        model: [0, 50, 100]
+        model: [0, 50]
 
         Rectangle {
           required property var modelData
-          x: 0
           y: Math.round(plot.py(modelData))
           width: plot.width
           height: 1
           color: Util.alpha(root.foreground, modelData === 0 ? 0.16 : 0.07)
         }
-      }
-
-      // Under the pointer: a rule at the slot in hand.
-      Rectangle {
-        visible: lines.hovered >= 0
-        x: Math.round(plot.px(Math.max(0, lines.hovered)))
-        width: 1
-        height: plot.height
-        color: Util.alpha(root.foreground, 0.3)
       }
 
       Repeater {
@@ -2439,30 +2442,45 @@ Panel {
           anchors.fill: parent
           preferredRendererType: Shape.CurveRenderer
 
-          // Memory: a soft area under a thin edge.
           ShapePath {
-            strokeColor: modelData[4] ? Util.alpha(modelData[3], 0.55) : "transparent"
-            strokeWidth: 1
-            joinStyle: ShapePath.RoundJoin
-            fillColor: modelData[4] ? Util.alpha(modelData[3], 0.14) : "transparent"
-
-            PathMultiline {
-              paths: modelData[4] ? plot.runs(modelData[1], true) : []
-            }
-          }
-
-          // Compute: a line.
-          ShapePath {
-            strokeColor: modelData[4] ? "transparent" : modelData[3]
+            strokeColor: root.seriesColor(modelData)
             strokeWidth: Style.space(2)
             joinStyle: ShapePath.RoundJoin
             capStyle: ShapePath.RoundCap
             fillColor: "transparent"
 
             PathMultiline {
-              paths: modelData[4] ? [] : plot.runs(modelData[1], false)
+              paths: plot.runs(modelData[1])
             }
           }
+        }
+      }
+
+      // The moment under the pointer: a rule, and a dot on each share.
+      Rectangle {
+        visible: lines.hovered >= 0
+        x: Math.round(plot.px(Math.max(lines.first, lines.hovered)))
+        width: 1
+        height: plot.height
+        color: Util.alpha(root.foreground, 0.3)
+      }
+
+      Repeater {
+        model: lines.hovered >= 0 ? lines.series : []
+
+        Rectangle {
+          required property var modelData
+          readonly property var v: modelData[1][lines.hovered]
+
+          visible: v !== null && v !== undefined
+          width: Style.space(7)
+          height: width
+          radius: width / 2
+          x: plot.px(lines.hovered) - width / 2
+          y: plot.py(v || 0) - height / 2
+          color: root.seriesColor(modelData)
+          border.width: Style.space(2)
+          border.color: root.surface
         }
       }
 
@@ -2470,11 +2488,38 @@ Panel {
         id: linesHover
 
         onPointChanged: {
-          if (linesHover.hovered && plot.step > 0)
-            lines.hovered = Math.max(0, Math.min(lines.slots - 1, Math.round(linesHover.point.position.x / plot.step)));
+          if (!linesHover.hovered)
+            return;
+          lines.hovered = plot.step > 0 ? Math.max(lines.first, Math.min(lines.slots - 1, lines.first + Math.round(linesHover.point.position.x / plot.step))) : lines.slots - 1;
         }
         onHoveredChanged: if (!hovered)
           lines.hovered = -1
+      }
+    }
+
+    // The time axis: the first read's time and "now", or under the pointer
+    // its own time, at the rule.
+    Item {
+      width: lines.width
+      height: axisStart.implicitHeight
+
+      Caption {
+        id: axisStart
+
+        visible: lines.hovered < 0
+        text: lines.slotTime(lines.first)
+      }
+
+      Caption {
+        anchors.right: parent.right
+        visible: lines.hovered < 0
+        text: strings.t("usage.now")
+      }
+
+      Caption {
+        visible: lines.hovered >= 0
+        text: lines.hovered >= 0 ? lines.slotTime(lines.hovered) : ""
+        x: Math.max(0, Math.min(parent.width - implicitWidth, plot.px(Math.max(lines.first, lines.hovered)) - implicitWidth / 2))
       }
     }
   }
