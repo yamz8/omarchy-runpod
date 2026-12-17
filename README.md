@@ -2,7 +2,7 @@
 
 ![A demo of the Runpod panel: the overview, a pod's page and Billing, walked from the keyboard (made-up account)](docs/demo.gif)
 
-![The Runpod panel's overview, idle and with two pods running, the Billing button in the corner (made-up account)](docs/panel.png)
+![The Runpod panel's overview with two pods running and their load, and the Billing page beside it (made-up account)](docs/panel.png)
 
 Your [Runpod](https://www.runpod.io) account from the Omarchy bar.
 
@@ -132,6 +132,7 @@ says so, and nothing changes. Creating and deleting stay in the console.
 - [`runpodctl`](https://github.com/runpod/runpodctl/releases) 3.x, on `PATH`
   or in `~/.local/bin`
 - `jq`
+- `curl`, optional: without it, a running pod's usage gauges stay empty
 - A Runpod API key, saved with `runpodctl doctor` (to `~/.runpod/config.toml`)
   or set as `RUNPOD_API_KEY`. A **read-only** key is enough, but it needs
   read access on both the REST and the GraphQL scope: runpodctl uses both.
@@ -143,6 +144,15 @@ says so, and nothing changes. Creating and deleting stay in the console.
 omarchy plugin add https://github.com/yamz8/omarchy-runpod.git --enable
 omarchy bar put yamz8.runpod --section right
 ```
+
+## Remove
+
+```bash
+omarchy plugin remove yamz8.runpod
+rm -rf ~/.local/state/yamz8.runpod   # pod usage history and the demo file
+```
+
+Nothing else is kept on disk, and your API key stays where runpodctl keeps it.
 
 ## Settings
 
